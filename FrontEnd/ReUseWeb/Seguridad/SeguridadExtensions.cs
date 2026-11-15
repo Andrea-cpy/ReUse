@@ -1,8 +1,9 @@
-using Microsoft.AspNetCore.Authentication;
+using System.Net;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.AspNetCore.WebUtilities;
 using ReUseWeb.Servicios;
 using ReUseWeb.Servicios.Impl;
 
@@ -11,31 +12,33 @@ namespace ReUseWeb.Seguridad;
 /// <summary>Autenticación con cookie y endpoints de login/logout (patrón de la sesión de clase).</summary>
 public static class SeguridadExtensions
 {
-    /// <summary>Esquema OpenID Connect que redirige a la pantalla de Google.</summary>
-    public const string EsquemaGoogle = "Google";
+    /// <summary>
+    /// Cookie temporal con el nonce del ingreso con Google: el ID token que vuelve de Google debe traer
+    /// este mismo valor, así se sabe que lo pidió este navegador (y no es un token reenviado por otro sitio).
+    /// </summary>
+    public const string CookieNonceGoogle = "ReUse.GoogleNonce";
 
-    /// <summary>Cookie temporal donde queda el resultado de Google hasta que el backend lo valida.</summary>
-    public const string EsquemaGoogleExterno = "GoogleExterno";
+    /// <summary>Ruta a la que vuelve Google. Debe estar en los "URI de redireccionamiento autorizados".</summary>
+    public const string RutaRetornoGoogle = "/signin-google";
 
-    /// <summary>True si appsettings / user-secrets tienen Google:ClientId y Google:ClientSecret.</summary>
+    private const string UrlAutorizacionGoogle = "https://accounts.google.com/o/oauth2/v2/auth";
+
+    /// <summary>
+    /// True si appsettings.json tiene Google:ClientId. No hace falta Client Secret: el ID token lo entrega
+    /// Google directamente al navegador y el backend Java lo valida con las claves públicas de Google.
+    /// </summary>
     public static bool GoogleConfigurado(IConfiguration configuracion) =>
-        !string.IsNullOrWhiteSpace(configuracion["Google:ClientId"])
-        && !string.IsNullOrWhiteSpace(configuracion["Google:ClientSecret"]);
+        !string.IsNullOrWhiteSpace(configuracion["Google:ClientId"]);
 
     public static void AddSeguridad(this IServiceCollection services, IConfiguration configuracion)
     {
-        AuthenticationBuilder autenticacion = services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(opciones =>
             {
                 opciones.LoginPath = "/login";
                 opciones.AccessDeniedPath = "/";
                 opciones.ExpireTimeSpan = TimeSpan.FromHours(8);
             });
-
-        if (GoogleConfigurado(configuracion))
-        {
-            AgregarGoogle(autenticacion, configuracion);
-        }
 
         services.AddAuthorization();
         services.AddCascadingAuthenticationState();
@@ -45,70 +48,13 @@ public static class SeguridadExtensions
         services.AddScoped<ISesionService, SesionServiceImpl>();
     }
 
-    /// <summary>
-    /// Ingreso con Google por OpenID Connect (flujo authorization code). Google devuelve un ID token
-    /// que se guarda en una cookie temporal; luego el backend Java valida su firma, el Client ID y
-    /// que el correo sea @pucp.edu.pe antes de abrir la sesión de ReUse.
-    /// </summary>
-    private static void AgregarGoogle(AuthenticationBuilder autenticacion, IConfiguration configuracion)
-    {
-        autenticacion
-            .AddCookie(EsquemaGoogleExterno, opciones =>
-            {
-                opciones.Cookie.Name = "ReUse.GoogleExterno";
-                opciones.ExpireTimeSpan = TimeSpan.FromMinutes(10);
-            })
-            .AddOpenIdConnect(EsquemaGoogle, "Google", opciones =>
-            {
-                opciones.Authority = "https://accounts.google.com";
-                opciones.ClientId = configuracion["Google:ClientId"];
-                opciones.ClientSecret = configuracion["Google:ClientSecret"];
-                opciones.ResponseType = OpenIdConnectResponseType.Code;
-                // Google vuelve con una redireccion GET (no con un POST entre sitios): asi las cookies de
-                // correlacion y nonce (SameSite=Lax) llegan tambien en http://localhost:5180, donde el
-                // navegador descartaria las SameSite=None por no ser HTTPS ("Correlation failed").
-                opciones.ResponseMode = OpenIdConnectResponseMode.Query;
-                opciones.CorrelationCookie.SameSite = SameSiteMode.Lax;
-                opciones.NonceCookie.SameSite = SameSiteMode.Lax;
-                opciones.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-                opciones.NonceCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-                opciones.CallbackPath = "/signin-google";
-                opciones.SignInScheme = EsquemaGoogleExterno;
-                opciones.SaveTokens = true; // deja el id_token disponible para enviarlo al backend
-                opciones.MapInboundClaims = false;
-                opciones.Scope.Clear();
-                opciones.Scope.Add("openid");
-                opciones.Scope.Add("email");
-                opciones.Scope.Add("profile");
-                opciones.Events.OnRedirectToIdentityProvider = contexto =>
-                {
-                    // hd: Google muestra primero las cuentas @pucp.edu.pe. Es solo una sugerencia;
-                    // la regla del dominio la hace cumplir el backend al validar el token.
-                    contexto.ProtocolMessage.SetParameter("hd", "pucp.edu.pe");
-                    contexto.ProtocolMessage.Prompt = "select_account";
-                    return Task.CompletedTask;
-                };
-                opciones.Events.OnAccessDenied = contexto =>
-                {
-                    contexto.Response.Redirect(RutaError("Cancelaste el ingreso con Google."));
-                    contexto.HandleResponse();
-                    return Task.CompletedTask;
-                };
-                opciones.Events.OnRemoteFailure = contexto =>
-                {
-                    contexto.Response.Redirect(RutaError("No se pudo completar el ingreso con Google. Vuelve a intentarlo."));
-                    contexto.HandleResponse();
-                    return Task.CompletedTask;
-                };
-            });
-    }
-
     public static void MapSesionEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/cuenta/login", IniciarSesion);
         app.MapPost("/cuenta/logout", CerrarSesion);
         app.MapPost("/cuenta/google", IrAGoogle);
-        app.MapGet("/cuenta/google/continuar", ContinuarConGoogle);
+        app.MapGet(RutaRetornoGoogle, PaginaRetornoGoogle);
+        app.MapPost("/cuenta/google/continuar", ContinuarConGoogle);
         app.MapGet("/cuenta/google/entrar", EntrarTrasRegistroGoogle);
     }
 
@@ -127,23 +73,98 @@ public static class SeguridadExtensions
         return Results.Redirect("/login");
     }
 
-    /// <summary>Botón "Continuar con Google": lleva a la pantalla de Google para elegir la cuenta.</summary>
-    private static IResult IrAGoogle(IConfiguration configuracion, ILoggerFactory logs)
+    /// <summary>
+    /// Botón "Continuar con Google": lleva a la pantalla de Google para elegir la cuenta.
+    /// Se pide directamente el ID token (OpenID Connect, response_type=id_token), que solo necesita el
+    /// Client ID público; por eso funciona en cualquier laptop que clone el repositorio sin configurar nada.
+    /// </summary>
+    private static IResult IrAGoogle(HttpContext context, IConfiguration configuracion, ILoggerFactory logs)
     {
         if (!GoogleConfigurado(configuracion))
         {
             // El detalle de configuración va al log del servidor, no a la pantalla.
             logs.CreateLogger("ReUseWeb.Seguridad").LogWarning(
-                "Ingreso con Google sin configurar: faltan Google:ClientId y/o Google:ClientSecret (ver FrontEnd/README.md).");
+                "Ingreso con Google sin configurar: falta Google:ClientId en appsettings.json (ver FrontEnd/README.md).");
             return Results.Redirect(RutaError(
                 "El ingreso con Google no está disponible por ahora. Usa tu correo y contraseña."));
         }
-        return Results.Challenge(new AuthenticationProperties { RedirectUri = "/cuenta/google/continuar" },
-            [EsquemaGoogle]);
+
+        string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        context.Response.Cookies.Append(CookieNonceGoogle, nonce, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = context.Request.IsHttps,
+            SameSite = SameSiteMode.Lax, // Google vuelve con una redirección GET: la cookie sí llega
+            MaxAge = TimeSpan.FromMinutes(10)
+        });
+
+        string url = QueryHelpers.AddQueryString(UrlAutorizacionGoogle, new Dictionary<string, string?>
+        {
+            ["client_id"] = configuracion["Google:ClientId"]!.Trim(),
+            ["redirect_uri"] = $"{context.Request.Scheme}://{context.Request.Host}{RutaRetornoGoogle}",
+            ["response_type"] = "id_token",
+            ["scope"] = "openid email profile",
+            ["nonce"] = nonce,
+            ["state"] = nonce,
+            // hd: Google muestra primero las cuentas @pucp.edu.pe. Es solo una sugerencia;
+            // la regla del dominio la hace cumplir el backend al validar el token.
+            ["hd"] = "pucp.edu.pe",
+            ["prompt"] = "select_account"
+        });
+        return Results.Redirect(url);
     }
 
-    private static async Task<IResult> ContinuarConGoogle(HttpContext context, ISesionService sesionService) =>
-        Results.Redirect(await sesionService.ContinuarConGoogle(context));
+    /// <summary>
+    /// Vuelta de Google. El ID token llega en el fragmento de la URL (#id_token=...), que el navegador no
+    /// envía al servidor: esta página mínima lo lee con JavaScript, lo borra de la barra de direcciones y
+    /// lo envía con un POST (con token antiforgery) a /cuenta/google/continuar.
+    /// </summary>
+    private static IResult PaginaRetornoGoogle(HttpContext context, IAntiforgery antiforgery)
+    {
+        AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(context);
+        string campo = WebUtility.HtmlEncode(tokens.FormFieldName);
+        string valor = WebUtility.HtmlEncode(tokens.RequestToken ?? "");
+        string html = $$"""
+            <!DOCTYPE html>
+            <html lang="es">
+            <head>
+                <meta charset="utf-8" />
+                <meta name="referrer" content="no-referrer" />
+                <title>Ingresando con Google · ReUse</title>
+            </head>
+            <body style="font-family: system-ui, sans-serif; text-align: center; padding-top: 4rem; color: #444;">
+                <p>Ingresando con Google…</p>
+                <form id="retorno" method="post" action="/cuenta/google/continuar">
+                    <input type="hidden" name="{{campo}}" value="{{valor}}" />
+                    <input type="hidden" name="id_token" />
+                    <input type="hidden" name="state" />
+                    <input type="hidden" name="error" />
+                </form>
+                <noscript>Activa JavaScript en tu navegador para ingresar con Google.</noscript>
+                <script>
+                    (function () {
+                        var datos = new URLSearchParams(window.location.hash.substring(1));
+                        history.replaceState(null, "", window.location.pathname);
+                        var form = document.getElementById("retorno");
+                        ["id_token", "state", "error"].forEach(function (nombre) {
+                            form.elements[nombre].value = datos.get(nombre) || "";
+                        });
+                        if (!datos.get("id_token") && !datos.get("error")) {
+                            form.elements["error"].value = "sin_respuesta";
+                        }
+                        form.submit();
+                    })();
+                </script>
+            </body>
+            </html>
+            """;
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> ContinuarConGoogle(HttpContext context, ISesionService sesionService,
+        [FromForm(Name = "id_token")] string? idToken, [FromForm] string? state, [FromForm] string? error) =>
+        Results.Redirect(await sesionService.ContinuarConGoogle(context, idToken, state, error));
 
     private static async Task<IResult> EntrarTrasRegistroGoogle(HttpContext context, ISesionService sesionService,
         [FromQuery] string? t) =>

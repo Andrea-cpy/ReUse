@@ -1,4 +1,6 @@
+using System.Buffers.Text;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using ReUseWeb.DTOs;
@@ -14,11 +16,14 @@ public class SesionServiceImpl : ISesionService
 
     private readonly string urlAuth;
     private readonly RegistrosGooglePendientes pendientes;
+    private readonly ILogger<SesionServiceImpl> logger;
 
-    public SesionServiceImpl(IConfiguration configuracion, RegistrosGooglePendientes pendientes)
+    public SesionServiceImpl(IConfiguration configuracion, RegistrosGooglePendientes pendientes,
+        ILogger<SesionServiceImpl> logger)
     {
         urlAuth = $"{configuracion["RestApi:BaseUrl"]!.TrimEnd('/')}/auth";
         this.pendientes = pendientes;
+        this.logger = logger;
     }
 
     public async Task<string> IniciarSesion(HttpContext context, string correo, string contrasena)
@@ -37,16 +42,51 @@ public class SesionServiceImpl : ISesionService
         return await CrearSesion(context, usuario);
     }
 
-    public async Task<string> ContinuarConGoogle(HttpContext context)
+    public async Task<string> ContinuarConGoogle(HttpContext context, string? idToken, string? state, string? error)
     {
-        AuthenticateResult externo = await context.AuthenticateAsync(SeguridadExtensions.EsquemaGoogleExterno);
-        await context.SignOutAsync(SeguridadExtensions.EsquemaGoogleExterno);
-        string? idToken = externo.Succeeded ? externo.Properties?.GetTokenValue("id_token") : null;
-        if (string.IsNullOrEmpty(idToken))
+        string? nonce = context.Request.Cookies[SeguridadExtensions.CookieNonceGoogle];
+        context.Response.Cookies.Delete(SeguridadExtensions.CookieNonceGoogle);
+
+        if (error == "access_denied")
         {
+            return SeguridadExtensions.RutaError("Cancelaste el ingreso con Google.");
+        }
+        string? motivo =
+            !string.IsNullOrEmpty(error) ? $"Google respondió con error '{error}'"
+            : string.IsNullOrEmpty(nonce) ? "la cookie del nonce no llegó (expiró o el navegador la bloqueó)"
+            : state != nonce ? "el parámetro state no coincide con la cookie"
+            : string.IsNullOrEmpty(idToken) ? "Google no devolvió el ID token"
+            : NonceDelToken(idToken) != nonce ? "el nonce del ID token no coincide con la cookie"
+            : null;
+        if (motivo is not null)
+        {
+            logger.LogWarning("Ingreso con Google rechazado: {Motivo}.", motivo);
             return SeguridadExtensions.RutaError("No se pudo completar el ingreso con Google. Vuelve a intentarlo.");
         }
-        return await IngresarConGoogle(context, idToken);
+        return await IngresarConGoogle(context, idToken!);
+    }
+
+    /// <summary>
+    /// Lee el claim "nonce" del ID token sin validarlo: la firma, el Client ID y el vencimiento los valida
+    /// el backend Java. Aquí solo se comprueba que el token se pidió desde este navegador.
+    /// </summary>
+    private static string? NonceDelToken(string idToken)
+    {
+        string[] partes = idToken.Split('.');
+        if (partes.Length != 3)
+        {
+            return null;
+        }
+        try
+        {
+            using JsonDocument payload = JsonDocument.Parse(Base64Url.DecodeFromChars(partes[1]));
+            return payload.RootElement.TryGetProperty("nonce", out JsonElement nonce)
+                   && nonce.ValueKind == JsonValueKind.String ? nonce.GetString() : null;
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException)
+        {
+            return null;
+        }
     }
 
     public async Task<string> EntrarTrasRegistroGoogle(HttpContext context, string ticket)

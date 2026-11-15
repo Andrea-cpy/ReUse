@@ -8,8 +8,4 @@
     <UserSecretsId>fae86748-c00d-4b5e-8ebc-685e327a257f</UserSecretsId>
   </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.0" />
-  </ItemGroup>
-
 </Project>

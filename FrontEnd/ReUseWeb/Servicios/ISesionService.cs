@@ -7,10 +7,10 @@ public interface ISesionService
     Task<string> IniciarSesion(HttpContext context, string correo, string contrasena);
 
     /// <summary>
-    /// Vuelta de Google: envía el ID token al backend. Si el correo ya tiene cuenta, abre la sesión;
-    /// si no, devuelve la ruta de /registro/google para completar los datos.
+    /// Vuelta de Google: comprueba que el ID token traiga el nonce de este navegador y lo envía al backend.
+    /// Si el correo ya tiene cuenta, abre la sesión; si no, devuelve la ruta de /registro/google.
     /// </summary>
-    Task<string> ContinuarConGoogle(HttpContext context);
+    Task<string> ContinuarConGoogle(HttpContext context, string? idToken, string? state, string? error);
 
     /// <summary>Abre la sesión de quien acaba de registrarse con Google (ticket de /registro/google).</summary>
     Task<string> EntrarTrasRegistroGoogle(HttpContext context, string ticket);

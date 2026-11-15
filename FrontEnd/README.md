@@ -59,8 +59,11 @@ El login y el registro incluyen el botón **Continuar con Google** (ver «Ingres
 
 Un solo botón sirve para ingresar y para registrarse:
 
-1. `POST /cuenta/google` lleva a Google (OpenID Connect, con `hd=pucp.edu.pe` para mostrar primero las cuentas PUCP).
-2. Al volver, Blazor envía el **ID token** a `POST /auth/google` del backend. Java valida la firma con las claves de
+1. `POST /cuenta/google` lleva a Google (OpenID Connect con `response_type=id_token`, con `hd=pucp.edu.pe` para
+   mostrar primero las cuentas PUCP). Google vuelve a `/signin-google` con el **ID token** en el fragmento de la URL;
+   esa página lo envía con un POST a `/cuenta/google/continuar`, que comprueba que traiga el *nonce* guardado en una
+   cookie de este navegador.
+2. Blazor envía el **ID token** a `POST /auth/google` del backend. Java valida la firma con las claves de
    Google, el Client ID, el vencimiento, que el correo esté verificado y que la cuenta sea del dominio `pucp.edu.pe`
    (claim `hd`). Una cuenta Google personal o de otro dominio se rechaza con un mensaje en `/login`.
 3. Si el correo ya tiene cuenta, se abre la sesión (si estaba `PENDIENTE_VERIFICACION`, queda verificada).
@@ -69,26 +72,27 @@ Un solo botón sirve para ingresar y para registrarse:
    contraseña. Se crea el mismo usuario que con el formulario, pero **ACTIVA y verificada**, sin revisión del
    administrador (`POST /auth/google/registro`).
 
-**Configuración** (una vez por equipo, en [Google Cloud Console](https://console.cloud.google.com/apis/credentials)):
+**No hace falta configurar nada en cada laptop.** El flujo no usa *Client Secret*: solo el Client ID, que es
+público y ya está en el repositorio. Basta con clonar, desplegar `reuse-rest` y correr el frontend en el puerto
+5180 (perfil `http`) o 7180 (perfil `https`).
 
-1. Configurar la **pantalla de consentimiento de OAuth** como **Externa** (un proyecto personal no puede ser
-   «Interno» de la PUCP), con los permisos `openid`, `email` y `profile`. Mientras esté en modo **Prueba**, agregar
-   en *Usuarios de prueba* los correos @pucp.edu.pe que van a ingresar (los del equipo y el del profesor para la demo);
-   cualquier otro correo verá «Acceso bloqueado».
-2. Crear un *ID de cliente de OAuth* de tipo **Aplicación web** con URIs de redirección autorizados
+**Configuración en [Google Cloud Console](https://console.cloud.google.com/apis/credentials)** (una sola vez, la
+hace quien administra el proyecto de Google):
+
+1. **Pantalla de consentimiento de OAuth** como **Externa** (un proyecto personal no puede ser «Interno» de la PUCP),
+   con los permisos `openid`, `email` y `profile`. Pulsar **Publicar app** (estado *En producción*): con esos
+   permisos no sensibles Google no pide verificación y puede entrar cualquier cuenta @pucp.edu.pe. Si se deja en modo
+   **Prueba**, solo entran los correos agregados en *Usuarios de prueba*; cualquier otro verá «Acceso bloqueado».
+2. *ID de cliente de OAuth* de tipo **Aplicación web** con URIs de redirección autorizados
    `http://localhost:5180/signin-google` y `https://localhost:7180/signin-google` (exactos, sin barra final).
+   Si el frontend se corre en otro puerto, hay que agregar también esa URI.
 3. Client ID en `ReUseWeb/appsettings.json` → `Google:ClientId` **y** en
-   `BackEnd/reuse-negocio/src/main/resources/google.properties` → `clientId` (deben ser el mismo).
+   `BackEnd/reuse-integraciones/src/main/resources/google.properties` → `clientId` (deben ser el mismo).
    Después de cambiar `google.properties` hay que recompilar y volver a desplegar `reuse-rest`.
-4. Client Secret **solo** con user-secrets (no se sube al repositorio), dentro de `FrontEnd/ReUseWeb`:
-   `dotnet user-secrets set "Google:ClientSecret" "<secreto>"`. Cada integrante que corra el frontend lo configura
-   en su máquina.
 
-Google vuelve a `/signin-google` con una redirección GET (`response_mode=query`), así el ingreso funciona también
-con el perfil http sin errores de cookies («Correlation failed»).
-
-Sin esa configuración el botón se muestra igual: el usuario ve «El ingreso con Google no está disponible por ahora»
-y el motivo exacto (qué clave falta) queda en el log de Blazor o en el `server.log` de GlassFish.
+Si falta `Google:ClientId`, el botón se muestra igual: el usuario ve «El ingreso con Google no está disponible por
+ahora» y el motivo queda en el log de Blazor. Si Google rechaza el token, el motivo queda en el log de Blazor
+(«Ingreso con Google rechazado: …») o en el `server.log` de GlassFish.
 
 El resumen del administrador (`/admin`) muestra totales reales: usuarios activos, cuentas por verificar y suspendidas,
 vendedores con anuncios, anuncios disponibles por categoría, categorías y puntos activos.
