@@ -33,6 +33,12 @@ public class CarreraBLImpl extends BaseBLImpl implements CarreraBL {
         validarDatos(carrera);
         validarExiste(carrera.getIdCarrera());
         validarNombreUnico(carrera);
+        // C18: desactivarla o moverla a otra facultad no puede dejar a su facultad sin carreras.
+        Carrera actual = findById(carrera.getIdCarrera());
+        if (!carrera.isActivo()
+                || actual.getFacultad().getIdFacultad() != carrera.getFacultad().getIdFacultad()) {
+            validarNoEsUltimaCarrera(actual);
+        }
         try {
             return carreraDAO.update(carrera);
         } catch (SQLException e) {
@@ -43,6 +49,7 @@ public class CarreraBLImpl extends BaseBLImpl implements CarreraBL {
     @Override
     public int delete(int idCarrera) throws BLException {
         validarExiste(idCarrera);
+        validarNoEsUltimaCarrera(findById(idCarrera));
         try {
             if (carreraDAO.contarUsuarios(idCarrera) > 0) {
                 throw new BLException("No se puede eliminar una carrera que tiene alumnos activos");
@@ -70,7 +77,7 @@ public class CarreraBLImpl extends BaseBLImpl implements CarreraBL {
         try {
             return carreraDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las carreras", e);
+            throw new BLException("No se pudieron listar las carreras", e);
         }
     }
 
@@ -79,7 +86,7 @@ public class CarreraBLImpl extends BaseBLImpl implements CarreraBL {
         try {
             return carreraDAO.listarPorFacultad(idFacultad);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las carreras de la facultad", e);
+            throw new BLException("No se pudieron listar las carreras de la facultad", e);
         }
     }
 
@@ -95,16 +102,29 @@ public class CarreraBLImpl extends BaseBLImpl implements CarreraBL {
         try {
             Facultad facultad = facultadDAO.findById(carrera.getFacultad().getIdFacultad());
             if (facultad == null || !facultad.isActivo()) {
-                throw new BLException("La facultad no existe o ya no esta disponible");
+                throw new BLException("La facultad no existe o ya no está disponible");
             }
         } catch (SQLException e) {
             throw new BLException("No se pudo verificar la facultad", e);
         }
     }
 
+    // C18: una facultad siempre conserva al menos una carrera activa.
+    private void validarNoEsUltimaCarrera(Carrera carrera) throws BLException {
+        try {
+            if (carrera.isActivo()
+                    && carreraDAO.listarPorFacultad(carrera.getFacultad().getIdFacultad()).size() <= 1) {
+                throw new BLException("No se puede eliminar ni desactivar la última carrera de la facultad. "
+                        + "Una facultad debe tener al menos una carrera.");
+            }
+        } catch (SQLException e) {
+            throw new BLException("No se pudieron verificar las carreras de la facultad", e);
+        }
+    }
+
     private void validarExiste(int idCarrera) throws BLException {
         if (findById(idCarrera) == null) {
-            throw new BLException("La carrera no existe o ya no esta disponible");
+            throw new BLException("La carrera no existe o ya no está disponible");
         }
     }
 

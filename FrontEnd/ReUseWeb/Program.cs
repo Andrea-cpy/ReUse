@@ -26,13 +26,23 @@ builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddScoped<IRespuestaRapidaService, RespuestaRapidaService>();
 // Lab 12: moderación (RF-04, 13, 14), bloqueos (RF-10), recordatorios (RF-12), calificaciones e insignias (RF-15, 18)
 builder.Services.AddScoped<IDenunciaService, DenunciaService>();
-builder.Services.AddScoped<IReportePdfService, ReportePdfService>();
 builder.Services.AddScoped<IBloqueoService, BloqueoService>();
 builder.Services.AddScoped<INotificacionService, NotificacionService>();
 builder.Services.AddScoped<ICalificacionService, CalificacionService>();
 builder.Services.AddScoped<IInsigniaService, InsigniaService>();
+// L12-04: cierra la sesión si la cuenta se suspende mientras está abierta
+builder.Services.AddScoped<VerificadorCuenta>();
 
 var app = builder.Build();
+
+// F-01: en EC2 ReUseWeb queda detrás de un proxy con HTTPS (Caddy, en la misma máquina). Con estas cabeceras
+// la app sabe que la petición original era https (cookies Secure y redirect_uri de Google correctos).
+// Por defecto solo se confía en un proxy local (127.0.0.1 / ::1).
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                       | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+});
 
 if (!app.Environment.IsDevelopment())
 {
@@ -52,6 +62,6 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.MapSesionEndpoints();
-app.MapDescargasEndpoints();
+app.MapReportes();
 
 app.Run();

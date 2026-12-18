@@ -1,4 +1,10 @@
 @page "/admin/materiales"
+@inherits PaginaBase
+@inject IAcademicoService AcademicoService
+@inject ICategoriaService CategoriaService
+
+@* C02: materiales académicos → GET /materiales y DELETE /materiales/{id}.
+   La capa de negocio no deja eliminar un material con anuncios ni el último de su categoría. *@
 
 <PageTitle>Materiales académicos · Admin ReUse</PageTitle>
 
@@ -8,59 +14,107 @@
     </Acciones>
 </EncabezadoPagina>
 
-<div class="ru-card ru-card-body mb-3">
-    <div class="row g-2">
-        <div class="col-md-6"><input class="form-control" placeholder="Buscar por título" /></div>
-        <div class="col-md-4">
-            <select class="form-select">
-                <option>Todas las categorías</option>
-                @foreach (var c in DatosDemo.Categorias.Where(c => c.Activa))
-                {
-                    <option>@c.Nombre</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-2"><button class="btn btn-primary w-100">Buscar</button></div>
+<Alertas Error="@Error" Exito="@Exito" />
+
+@* P-02: barra de búsqueda estándar (como Categorías) con el filtro por categoría *@
+<BarraBusqueda @bind-Texto="texto" Placeholder="Título del material" Resultados="@Visibles.Count()" OnLimpiar="() => idCategoria = 0">
+    <div class="col-md-4">
+        <label class="form-label small" for="filtro-categoria">Categoría</label>
+        <select id="filtro-categoria" class="form-select" value="@idCategoria" @onchange="e => idCategoria = int.TryParse(e.Value?.ToString(), out int id) ? id : 0">
+            <option value="0">Todas las categorías</option>
+            @foreach (CategoriaMaterialDTO c in categorias)
+            {
+                <option value="@c.IdCategoria">@c.Nombre</option>
+            }
+        </select>
     </div>
-</div>
+</BarraBusqueda>
 
 <div class="ru-card">
-    <div class="table-responsive">
-        <table class="table ru-table">
-            <thead>
-                <tr><th>Título</th><th>Categoría</th><th>Carreras relacionadas</th><th class="text-end">Acciones</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var m in DatosDemo.Materiales)
-                {
-                    <tr>
-                        <td class="fw-semibold">@m.Titulo</td>
-                        <td>@m.Categoria</td>
-                        <td>
-                            @if (m.Carreras.Length == 0)
-                            {
-                                <span class="small-muted">Todas</span>
-                            }
-                            @foreach (var c in m.Carreras)
-                            {
-                                <span class="badge text-bg-light border me-1">@c</span>
-                            }
-                        </td>
-                        <td class="text-end text-nowrap">
-                            <NavLink class="btn btn-light btn-sm" href="@($"admin/materiales/{m.Id}/editar")" title="Editar"><i class="bi bi-pencil"></i></NavLink>
-                            <button class="btn btn-light btn-sm text-danger" title="Eliminar" @onclick="() => aEliminar = m"><i class="bi bi-trash"></i></button>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+    @if (cargando)
+    {
+        <Cargando />
+    }
+    else if (Visibles.Any())
+    {
+        <div class="table-responsive">
+            <table class="table ru-table">
+                <thead>
+                    <tr><th>Título</th><th>Categoría</th><th>Carreras relacionadas</th><th class="text-end">Anuncios</th><th class="text-end">Acciones</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (MaterialAcademicoDTO m in Visibles)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@m.Titulo</td>
+                            <td>@m.NombreCategoria</td>
+                            <td>
+                                @if (m.Carreras.Count == 0)
+                                {
+                                    <span class="small-muted">Sin carreras</span>
+                                }
+                                @foreach (CarreraDTO c in m.Carreras)
+                                {
+                                    <span class="badge text-bg-light border me-1">@c.Nombre</span>
+                                }
+                            </td>
+                            <td class="text-end">@m.CantidadAnuncios</td>
+                            <td class="text-end text-nowrap">
+                                <NavLink class="btn btn-light btn-sm" href="@($"admin/materiales/{m.IdMaterial}/editar")" title="Editar"><i class="bi bi-pencil"></i></NavLink>
+                                <button class="btn btn-light btn-sm text-danger" title="Eliminar" @onclick="() => { aEliminar = m; mostrarEliminar = true; }"><i class="bi bi-trash"></i></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <EstadoVacio Icono="bi-book" Titulo="Sin materiales" Mensaje="Prueba con otro texto u otra categoría." />
+    }
 </div>
 
-<ModalConfirmacion Visible="aEliminar is not null" VisibleChanged="@(v => { if (!v) aEliminar = null; })"
-                   Titulo="Eliminar material" TextoConfirmar="Eliminar" ClaseBoton="btn-danger"
-                   Mensaje="@($"¿Eliminar «{aEliminar?.Titulo}» del catálogo?")" />
+<ModalConfirmacion @bind-Visible="mostrarEliminar" Titulo="Eliminar material" TextoConfirmar="Sí, eliminar" ClaseBoton="btn-danger" OnConfirmar="Eliminar">
+    <p class="mb-2">¿Eliminar el material «<strong>@(aEliminar?.Titulo)</strong>» del catálogo? Dejará de aparecer al publicar anuncios y esta acción no se puede deshacer.</p>
+    <p class="small-muted mb-0">No se puede eliminar si tiene anuncios activos ni si es el único material de su categoría.</p>
+</ModalConfirmacion>
 
 @code {
-    private MaterialDemo? aEliminar;
+    private List<MaterialAcademicoDTO> materiales = [];
+    private List<CategoriaMaterialDTO> categorias = [];
+    private MaterialAcademicoDTO? aEliminar;
+    private bool mostrarEliminar;
+    private string texto = "";
+    private int idCategoria;
+    private bool cargando = true;
+
+    private IEnumerable<MaterialAcademicoDTO> Visibles => materiales
+        // Sin distinguir mayúsculas ni tildes («calculo» encuentra «Cálculo»).
+        .Where(m => string.IsNullOrWhiteSpace(texto) || System.Globalization.CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+            m.Titulo ?? "", texto.Trim(), System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0)
+        .Where(m => idCategoria == 0 || m.IdCategoria == idCategoria)
+        .OrderBy(m => m.Titulo);
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task Cargar()
+    {
+        string? exito = Exito;
+        await Ejecutar(async () =>
+        {
+            materiales = await AcademicoService.ListarMateriales();
+            categorias = (await CategoriaService.Listar()).OrderBy(c => c.Nombre).ToList();
+        });
+        Exito ??= exito;
+        cargando = false;
+    }
+
+    private async Task Eliminar()
+    {
+        if (aEliminar is null) return;
+        MaterialAcademicoDTO m = aEliminar;
+        if (await Ejecutar(() => AcademicoService.EliminarMaterial(m.IdMaterial), $"Se eliminó «{m.Titulo}»."))
+            await Cargar();
+    }
 }

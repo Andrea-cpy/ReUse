@@ -13,9 +13,24 @@
 
 <Alertas Error="@Error" />
 
+@if (bloqueado)
+{
+    <div class="alert alert-warning small">
+        <i class="bi bi-lock me-1"></i> No se puede editar este punto de entrega porque tiene transacciones activas.
+        Podrás modificarlo cuando terminen o se cancelen.
+    </div>
+}
+
+@* L12-05: indicador mientras llegan los datos *@
+@if (cargando)
+{
+    <Cargando />
+}
+else
+{
 <div class="row">
     <div class="col-lg-7">
-        <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="punto">
+        <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="punto" novalidate>
             <DataAnnotationsValidator />
             <div class="ru-card ru-card-body">
                 <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
@@ -34,29 +49,37 @@
                 </div>
                 <div class="d-flex justify-content-end gap-2 mt-4">
                     <NavLink class="btn btn-light align-self-start" href="admin/puntos-entrega">Cancelar</NavLink>
-                    <div class="text-end"><BotonEnviar Texto="Guardar" Procesando="@Procesando" /></div>
+                    <div class="text-end"><BotonEnviar Texto="Guardar" Procesando="@Procesando" CondicionExtra="@(!bloqueado)"
+                                                             MensajeCondicionExtra="espera a que terminen sus transacciones activas" /></div>
                 </div>
             </div>
         </EditForm>
     </div>
 </div>
+}
 
 @code {
+    private bool cargando = true;
     [Parameter] public int? Id { get; set; }
 
     private PuntoModelo modelo = new();
+    // C17: el punto tiene transacciones activas; la BL rechazaría el cambio.
+    private bool bloqueado;
 
     protected override async Task OnParametersSetAsync()
     {
         modelo = new PuntoModelo();
+        bloqueado = false;
         if (Id.HasValue)
         {
             await Ejecutar(async () =>
             {
                 PuntoEntregaDTO p = await PuntoEntregaService.Obtener(Id.Value) ?? throw new ServicioException("No existe el punto de entrega.");
                 modelo = new PuntoModelo { Nombre = p.Nombre ?? "", Referencia = p.Referencia ?? "", Ubicacion = p.Ubicacion ?? "", Activo = p.Activo };
+                bloqueado = p.TieneTransaccionesActivas;
             });
         }
+        cargando = false;
     }
 
     private async Task Guardar()

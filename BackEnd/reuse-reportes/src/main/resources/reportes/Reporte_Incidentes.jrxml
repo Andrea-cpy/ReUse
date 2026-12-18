@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- C07 / RF-04: reporte de incidentes y denuncias (JasperReports 7, se edita en Jaspersoft Studio 7).
+     Fuente de datos: procedimiento reporte_incidentes (NULL = sin filtro). Lo llena el servlet ReporteIncidentes.
+     Despues de modificarlo, compilarlo de nuevo a Reporte_Incidentes.jasper. -->
+<jasperReport name="Reporte_Incidentes" language="java" pageWidth="842" pageHeight="595" orientation="Landscape"
+              columnWidth="782" leftMargin="30" rightMargin="30" topMargin="28" bottomMargin="28"
+              whenNoDataType="AllSectionsNoDetail">
+	<!-- P-03: el texto que no entra en su celda se corta con «…» (en lugar de achicar la letra o invadir otra columna). -->
+	<property name="net.sf.jasperreports.text.truncate.at.char" value="true"/>
+	<property name="net.sf.jasperreports.text.truncate.suffix" value="…"/>
+	<style name="Base" default="true" fontName="DejaVu Sans" fontSize="8.5" forecolor="#1F2A2E"/>
+	<style name="Encabezado" style="Base" mode="Opaque" forecolor="#FFFFFF" backcolor="#1D6B52" bold="true" vTextAlign="Middle">
+		<box leftPadding="4" rightPadding="4"/>
+	</style>
+	<!-- P-03: mismo relleno en todas las celdas y alineacion vertical arriba. -->
+	<style name="Celda" style="Base" vTextAlign="Top">
+		<box topPadding="3" leftPadding="4" rightPadding="4"/>
+	</style>
+	<parameter name="tipo" class="java.lang.String"/>
+	<parameter name="estado_revision" class="java.lang.String"/>
+	<parameter name="fecha_inicio" class="java.time.LocalDate"/>
+	<parameter name="fecha_fin" class="java.time.LocalDate"/>
+	<parameter name="logo" class="java.awt.Image"/>
+	<parameter name="filtros" class="java.lang.String"/>
+	<parameter name="generado_por" class="java.lang.String"/>
+	<parameter name="fecha_generacion" class="java.lang.String"/>
+	<query language="sql"><![CDATA[call reporte_incidentes($P{tipo}, $P{estado_revision}, $P{fecha_inicio}, $P{fecha_fin})]]></query>
+	<field name="id_reporte" class="java.lang.Integer"/>
+	<field name="tipo" class="java.lang.String"/>
+	<field name="reportado" class="java.lang.String"/>
+	<field name="motivo" class="java.lang.String"/>
+	<field name="denunciante" class="java.lang.String"/>
+	<field name="fecha_registro" class="java.sql.Timestamp"/>
+	<field name="estado" class="java.lang.String"/>
+	<field name="estado_revision" class="java.lang.String"/>
+	<field name="revisor" class="java.lang.String"/>
+	<field name="descripcion" class="java.lang.String"/>
+	<variable name="TOTAL_PENDIENTES" calculation="Sum" class="java.lang.Integer">
+		<expression><![CDATA["PENDIENTE".equals($F{estado_revision}) ? 1 : 0]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="TOTAL_SANCIONADOS" calculation="Sum" class="java.lang.Integer">
+		<expression><![CDATA["SANCIONADO".equals($F{estado_revision}) ? 1 : 0]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="TOTAL_DESESTIMADOS" calculation="Sum" class="java.lang.Integer">
+		<expression><![CDATA["DESESTIMADO".equals($F{estado_revision}) ? 1 : 0]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<!-- F-05: cantidad por motivo y estado (pe.edu.pucp.reuse.reportes.ResumenReporte) -->
+	<variable name="POR_MOTIVO" calculation="Nothing" class="java.util.Map">
+		<expression><![CDATA[pe.edu.pucp.reuse.reportes.ResumenReporte.contar($V{POR_MOTIVO}, $F{motivo}, $F{estado_revision})]]></expression>
+		<initialValueExpression><![CDATA[pe.edu.pucp.reuse.reportes.ResumenReporte.nuevo()]]></initialValueExpression>
+	</variable>
+	<!-- P-03: numero de la pagina actual para "Pagina X de Y" en un solo campo (evaluationTime="Auto"). -->
+	<variable name="PAGINA_ACTUAL" resetType="Page" calculation="Nothing" class="java.lang.Integer">
+		<expression><![CDATA[$V{PAGE_NUMBER}]]></expression>
+	</variable>
+	<title height="78">
+		<element kind="rectangle" x="0" y="0" width="782" height="54" backcolor="#1D6B52" mode="Opaque">
+			<pen lineWidth="0.0"/>
+		</element>
+		<element kind="image" x="10" y="7" width="120" height="40" scaleImage="RetainShape" hImageAlign="Left" vImageAlign="Middle">
+			<expression><![CDATA[$P{logo}]]></expression>
+		</element>
+		<element kind="staticText" x="380" y="8" width="388" height="20" forecolor="#FFFFFF" fontSize="14.0" bold="true" hTextAlign="Right" style="Base">
+			<text><![CDATA[Reporte de incidentes y denuncias]]></text>
+		</element>
+		<element kind="textField" x="300" y="30" width="468" height="16" forecolor="#E7F3EE" hTextAlign="Right" style="Base">
+			<expression><![CDATA["Generado el " + $P{fecha_generacion} + " por " + $P{generado_por}]]></expression>
+		</element>
+		<element kind="textField" x="0" y="60" width="782" height="14" forecolor="#6B7A80" textAdjust="ScaleFont" style="Base">
+			<expression><![CDATA["Filtros: " + $P{filtros}]]></expression>
+		</element>
+	</title>
+	<columnHeader height="20">
+		<element kind="staticText" x="0" y="0" width="36" height="20" hTextAlign="Right" style="Encabezado"><text><![CDATA[#]]></text></element>
+		<element kind="staticText" x="36" y="0" width="60" height="20" style="Encabezado"><text><![CDATA[Tipo]]></text></element>
+		<element kind="staticText" x="96" y="0" width="190" height="20" style="Encabezado"><text><![CDATA[Reportado]]></text></element>
+		<element kind="staticText" x="286" y="0" width="150" height="20" style="Encabezado"><text><![CDATA[Motivo]]></text></element>
+		<element kind="staticText" x="436" y="0" width="140" height="20" style="Encabezado"><text><![CDATA[Denunciante]]></text></element>
+		<element kind="staticText" x="576" y="0" width="70" height="20" hTextAlign="Center" style="Encabezado"><text><![CDATA[Fecha]]></text></element>
+		<element kind="staticText" x="646" y="0" width="136" height="20" style="Encabezado"><text><![CDATA[Estado / revisor]]></text></element>
+	</columnHeader>
+	<detail>
+		<!-- P-03: alto fijo (la fila no se parte entre paginas ni crece). Primera linea: los datos; segunda: la
+		     descripcion solo bajo Reportado, Motivo y Denunciante (x 96-576), sin saltos de linea y cortada con «…»
+		     en 2 lineas; el revisor queda bajo el estado. -->
+		<band height="42" splitType="Prevent">
+			<element kind="rectangle" x="0" y="0" width="782" height="42" mode="Opaque" backcolor="#F5F7F6">
+				<printWhenExpression><![CDATA[$V{REPORT_COUNT} % 2 == 0]]></printWhenExpression>
+				<pen lineWidth="0.0"/>
+			</element>
+			<element kind="textField" x="0" y="0" width="36" height="17" hTextAlign="Right" style="Celda">
+				<expression><![CDATA[$F{id_reporte}]]></expression>
+			</element>
+			<element kind="textField" x="36" y="0" width="60" height="17" textAdjust="CutText" style="Celda">
+				<expression><![CDATA[$F{tipo}]]></expression>
+			</element>
+			<element kind="textField" x="96" y="0" width="190" height="17" bold="true" textAdjust="CutText" style="Celda">
+				<expression><![CDATA[$F{reportado}]]></expression>
+			</element>
+			<element kind="textField" x="286" y="0" width="150" height="17" textAdjust="CutText" style="Celda">
+				<expression><![CDATA[$F{motivo}]]></expression>
+			</element>
+			<element kind="textField" x="436" y="0" width="140" height="17" textAdjust="CutText" style="Celda">
+				<expression><![CDATA[$F{denunciante}]]></expression>
+			</element>
+			<element kind="textField" x="576" y="0" width="70" height="17" hTextAlign="Center" pattern="dd/MM/yyyy" style="Celda">
+				<expression><![CDATA[$F{fecha_registro}]]></expression>
+			</element>
+			<element kind="textField" x="646" y="0" width="136" height="17" bold="true" forecolor="#1D6B52" textAdjust="CutText" style="Celda">
+				<expression><![CDATA[$F{estado}]]></expression>
+			</element>
+			<element kind="textField" x="96" y="17" width="480" height="24" forecolor="#6B7A80" fontSize="7.5" italic="true" textAdjust="CutText" style="Celda">
+				<expression><![CDATA[$F{descripcion} == null ? "" : $F{descripcion}.replaceAll("\\s+", " ").trim()]]></expression>
+			</element>
+			<element kind="textField" x="646" y="17" width="136" height="24" forecolor="#6B7A80" fontSize="7.5" textAdjust="CutText" style="Celda">
+				<expression><![CDATA[$F{revisor} == null ? "Sin revisar" : "Revisó: " + $F{revisor}]]></expression>
+			</element>
+			<element kind="line" x="0" y="41" width="782" height="1">
+				<pen lineWidth="0.5" lineColor="#E1E7E4"/>
+			</element>
+		</band>
+	</detail>
+	<pageFooter height="20">
+		<element kind="staticText" x="0" y="4" width="590" height="14" forecolor="#6B7A80" fontSize="7.5" style="Base">
+			<text><![CDATA[ReUse · Reporte confidencial para el equipo de moderación]]></text>
+		</element>
+		<!-- P-03: termina exactamente en el borde derecho de la tabla (x + ancho = 782). -->
+		<element kind="textField" x="602" y="4" width="180" height="14" forecolor="#6B7A80" fontSize="7.5" hTextAlign="Right" evaluationTime="Auto" style="Base">
+			<expression><![CDATA["Página " + $V{PAGINA_ACTUAL} + " de " + $V{PAGE_NUMBER}]]></expression>
+		</element>
+	</pageFooter>
+	<summary height="130">
+		<element kind="staticText" x="0" y="8" width="782" height="16" hTextAlign="Center" style="Base">
+			<printWhenExpression><![CDATA[$V{REPORT_COUNT} == 0]]></printWhenExpression>
+			<text><![CDATA[No hay denuncias con los filtros seleccionados.]]></text>
+		</element>
+		<element kind="staticText" x="0" y="32" width="200" height="16" fontSize="10.0" bold="true" style="Base">
+			<text><![CDATA[Resumen]]></text>
+		</element>
+		<element kind="textField" x="0" y="52" width="190" height="26" mode="Opaque" backcolor="#E7F3EE" fontSize="9.0" vTextAlign="Middle" style="Base">
+			<expression><![CDATA["Total de denuncias: " + $V{REPORT_COUNT}]]></expression>
+			<box leftPadding="8"/>
+		</element>
+		<element kind="textField" x="198" y="52" width="190" height="26" mode="Opaque" backcolor="#FDF3DC" fontSize="9.0" vTextAlign="Middle" style="Base">
+			<expression><![CDATA["Pendientes: " + $V{TOTAL_PENDIENTES}]]></expression>
+			<box leftPadding="8"/>
+		</element>
+		<element kind="textField" x="396" y="52" width="190" height="26" mode="Opaque" backcolor="#FBE3E1" fontSize="9.0" vTextAlign="Middle" style="Base">
+			<expression><![CDATA["Sancionadas: " + $V{TOTAL_SANCIONADOS}]]></expression>
+			<box leftPadding="8"/>
+		</element>
+		<element kind="textField" x="594" y="52" width="188" height="26" mode="Opaque" backcolor="#EEF1F2" fontSize="9.0" vTextAlign="Middle" style="Base">
+			<expression><![CDATA["Desestimadas: " + $V{TOTAL_DESESTIMADOS}]]></expression>
+			<box leftPadding="8"/>
+		</element>
+		<element kind="staticText" x="0" y="86" width="200" height="14" fontSize="9.0" bold="true" style="Base">
+			<printWhenExpression><![CDATA[$V{REPORT_COUNT} > 0]]></printWhenExpression>
+			<text><![CDATA[Por motivo]]></text>
+		</element>
+		<element kind="textField" x="0" y="102" width="782" height="24" fontSize="8.0" textAdjust="StretchHeight" style="Base">
+			<printWhenExpression><![CDATA[$V{REPORT_COUNT} > 0]]></printWhenExpression>
+			<expression><![CDATA[pe.edu.pucp.reuse.reportes.ResumenReporte.texto($V{POR_MOTIVO})]]></expression>
+		</element>
+	</summary>
+</jasperReport>

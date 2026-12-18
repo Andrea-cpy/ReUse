@@ -24,7 +24,11 @@ public interface UsuarioBL extends RegistroBL<UsuarioPUCP> {
 
     void verificarCuenta(int idUsuario) throws BLException;
 
-    void suspenderCuenta(int idUsuario) throws BLException;
+    /** L12-04: el administrador suspende la cuenta indicando el motivo (obligatorio). */
+    void suspenderCuenta(int idUsuario, String motivo) throws BLException;
+
+    /** L12-04: mensaje para un usuario suspendido ("Tu cuenta está suspendida. Motivo: ..."). */
+    String mensajeSuspension(UsuarioPUCP usuario);
 
     void reactivarCuenta(int idUsuario) throws BLException;
 

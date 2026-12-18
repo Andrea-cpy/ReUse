@@ -1,56 +1,186 @@
 @page "/admin/facultades"
+@inherits PaginaBase
+@inject IAcademicoService AcademicoService
+
+@* C18: facultades y carreras → GET /facultades, GET /carreras, POST/PUT/DELETE /carreras y DELETE /facultades/{id}.
+   La capa de negocio impide dejar una facultad sin carreras. *@
 
 <PageTitle>Facultades y carreras · Admin ReUse</PageTitle>
 
-<EncabezadoPagina Titulo="Facultades y carreras" Subtitulo="Estructura académica usada en el registro y en los filtros del catálogo.">
+<EncabezadoPagina Titulo="Facultades y carreras" Subtitulo="Estructura académica usada en el registro y en los materiales.">
     <Acciones>
         <NavLink class="btn btn-primary" href="admin/facultades/nueva"><i class="bi bi-plus-lg me-1"></i> Nueva facultad</NavLink>
     </Acciones>
 </EncabezadoPagina>
 
-<div class="d-flex flex-column gap-3">
-    @foreach (var f in DatosDemo.Facultades)
-    {
-        <div class="ru-card">
-            <div class="d-flex flex-wrap align-items-center gap-3 p-3 cursor-pointer" @onclick="() => Alternar(f.Id)">
-                <i class="bi @(abiertas.Contains(f.Id) ? "bi-chevron-down" : "bi-chevron-right")"></i>
-                <span class="ru-avatar sm"><i class="bi bi-bank"></i></span>
-                <div class="flex-grow-1">
-                    <div class="fw-semibold">@f.Nombre</div>
-                    <div class="small-muted">@f.Carreras.Length carrera(s)</div>
-                </div>
-                <BadgeEstado Estado="@(f.Activa ? "ACTIVA" : "INACTIVA")" />
-                <a class="btn btn-light btn-sm" href="@($"admin/facultades/{f.Id}/editar")" @onclick:stopPropagation="true">
-                    <i class="bi bi-pencil"></i> Editar
-                </a>
-            </div>
-            @if (abiertas.Contains(f.Id))
-            {
-                <div class="border-top">
-                    @foreach (var c in f.Carreras)
-                    {
-                        <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom ps-5">
-                            <i class="bi bi-mortarboard text-secondary"></i>
-                            <span class="flex-grow-1">@c</span>
-                            <button class="btn btn-light btn-sm" title="Editar"><i class="bi bi-pencil"></i></button>
-                            <button class="btn btn-light btn-sm text-danger" title="Desactivar"><i class="bi bi-trash"></i></button>
-                        </div>
-                    }
-                    <div class="d-flex gap-2 p-3 ps-5">
-                        <input class="form-control form-control-sm" placeholder="Nombre de la nueva carrera" />
-                        <button class="btn btn-outline-primary btn-sm text-nowrap"><i class="bi bi-plus-lg"></i> Agregar carrera</button>
+<Alertas Error="@Error" Exito="@Exito" />
+
+@if (cargando)
+{
+    <Cargando />
+}
+else if (!facultades.Any())
+{
+    <EstadoVacio Icono="bi-bank" Titulo="Sin facultades" Mensaje="Registra la primera facultad con sus carreras." />
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (FacultadDTO f in facultades)
+        {
+            List<CarreraDTO> carrerasFacultad = CarrerasDe(f.IdFacultad);
+            <div class="ru-card">
+                <div class="d-flex flex-wrap align-items-center gap-3 p-3 cursor-pointer" @onclick="() => Alternar(f.IdFacultad)">
+                    <i class="bi @(abiertas.Contains(f.IdFacultad) ? "bi-chevron-down" : "bi-chevron-right")"></i>
+                    <span class="ru-avatar sm"><i class="bi bi-bank"></i></span>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">@f.Nombre</div>
+                        <div class="small-muted">@carrerasFacultad.Count @(carrerasFacultad.Count == 1 ? "carrera" : "carreras")</div>
                     </div>
+                    <a class="btn btn-light btn-sm" href="@($"admin/facultades/{f.IdFacultad}/editar")" @onclick:stopPropagation="true">
+                        <i class="bi bi-pencil"></i> Editar
+                    </a>
+                    <button type="button" class="btn btn-light btn-sm text-danger" title="Eliminar facultad"
+                            @onclick="() => { facultadAEliminar = f; mostrarEliminarFacultad = true; }" @onclick:stopPropagation="true">
+                        <i class="bi bi-trash"></i>
+                    </button>
                 </div>
-            }
-        </div>
-    }
-</div>
+                @if (abiertas.Contains(f.IdFacultad))
+                {
+                    <div class="border-top">
+                        @foreach (CarreraDTO c in carrerasFacultad)
+                        {
+                            <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom ps-5">
+                                <i class="bi bi-mortarboard text-secondary"></i>
+                                @if (enEdicion?.IdCarrera == c.IdCarrera)
+                                {
+                                    <input class="form-control form-control-sm" maxlength="120" @bind="nombreEditado" aria-label="Nombre de la carrera" />
+                                    <BotonAccion Texto="Guardar" Clase="btn-primary btn-sm" Procesando="@Procesando" OnClick="GuardarCarrera" />
+                                    <button type="button" class="btn btn-light btn-sm" @onclick="() => enEdicion = null">Cancelar</button>
+                                }
+                                else
+                                {
+                                    <span class="flex-grow-1">@c.Nombre</span>
+                                    <button type="button" class="btn btn-light btn-sm" title="Editar" @onclick="() => EditarCarrera(c)"><i class="bi bi-pencil"></i></button>
+                                    <button type="button" class="btn btn-light btn-sm text-danger" title="Eliminar" @onclick="() => { carreraAEliminar = c; mostrarEliminarCarrera = true; }"><i class="bi bi-trash"></i></button>
+                                }
+                            </div>
+                        }
+                        <div class="d-flex gap-2 p-3 ps-5">
+                            <input class="form-control form-control-sm" maxlength="120" placeholder="Nombre de la nueva carrera"
+                                   value="@NuevaCarrera(f.IdFacultad)" @onchange="e => nuevas[f.IdFacultad] = e.Value?.ToString() ?? string.Empty" />
+                            <BotonAccion Texto="Agregar carrera" Icono="bi-plus-lg" Clase="btn-outline-primary btn-sm text-nowrap"
+                                         Procesando="@Procesando" OnClick="() => AgregarCarrera(f)" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+<ModalConfirmacion @bind-Visible="mostrarEliminarCarrera"
+                   Titulo="Eliminar carrera" TextoConfirmar="Sí, eliminar" ClaseBoton="btn-danger" OnConfirmar="EliminarCarrera">
+    <p class="mb-2">¿Eliminar la carrera «<strong>@(carreraAEliminar?.Nombre)</strong>»? Esta acción no se puede deshacer.</p>
+    <p class="small-muted mb-0">No se puede eliminar si tiene alumnos o materiales, ni si es la única carrera de su facultad.</p>
+</ModalConfirmacion>
+
+<ModalConfirmacion @bind-Visible="mostrarEliminarFacultad"
+                   Titulo="Eliminar facultad" TextoConfirmar="Sí, eliminar" ClaseBoton="btn-danger" OnConfirmar="EliminarFacultad">
+    <p class="mb-2">¿Eliminar la facultad «<strong>@(facultadAEliminar?.Nombre)</strong>» junto con sus carreras? Esta acción no se puede deshacer.</p>
+    <p class="small-muted mb-0">Solo se puede eliminar si ninguna de sus carreras tiene alumnos o materiales.</p>
+</ModalConfirmacion>
 
 @code {
-    private readonly HashSet<int> abiertas = new() { 3 };
+    private List<FacultadDTO> facultades = [];
+    private List<CarreraDTO> carreras = [];
+    private readonly HashSet<int> abiertas = [];
+    private readonly Dictionary<int, string> nuevas = [];
+    private CarreraDTO? enEdicion;
+    private string nombreEditado = "";
+    private CarreraDTO? carreraAEliminar;
+    private FacultadDTO? facultadAEliminar;
+    private bool mostrarEliminarCarrera;
+    private bool mostrarEliminarFacultad;
+    private bool cargando = true;
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task Cargar()
+    {
+        string? exito = Exito;
+        await Ejecutar(async () =>
+        {
+            facultades = await AcademicoService.ListarFacultades();
+            carreras = await AcademicoService.ListarTodasLasCarreras();
+        });
+        Exito ??= exito;
+        cargando = false;
+    }
+
+    private List<CarreraDTO> CarrerasDe(int idFacultad) =>
+        carreras.Where(c => c.IdFacultad == idFacultad).OrderBy(c => c.Nombre).ToList();
+
+    private string NuevaCarrera(int idFacultad) => nuevas.GetValueOrDefault(idFacultad, string.Empty);
 
     private void Alternar(int id)
     {
         if (!abiertas.Remove(id)) abiertas.Add(id);
+    }
+
+    private async Task AgregarCarrera(FacultadDTO f)
+    {
+        string nombre = NuevaCarrera(f.IdFacultad).Trim();
+        if (nombre.Length == 0)
+        {
+            Error = "Escribe el nombre de la carrera.";
+            Exito = null;
+            return;
+        }
+        CarreraDTO dto = new() { Nombre = nombre, IdFacultad = f.IdFacultad };
+        if (await Ejecutar(() => AcademicoService.RegistrarCarrera(dto), $"Se agregó la carrera «{nombre}»."))
+        {
+            nuevas.Remove(f.IdFacultad);
+            await Cargar();
+        }
+    }
+
+    private void EditarCarrera(CarreraDTO c)
+    {
+        enEdicion = c;
+        nombreEditado = c.Nombre ?? "";
+    }
+
+    private async Task GuardarCarrera()
+    {
+        if (enEdicion is null) return;
+        if (string.IsNullOrWhiteSpace(nombreEditado))
+        {
+            Error = "Escribe el nombre de la carrera.";
+            Exito = null;
+            return;
+        }
+        CarreraDTO dto = new() { IdCarrera = enEdicion.IdCarrera, Nombre = nombreEditado.Trim(), IdFacultad = enEdicion.IdFacultad };
+        if (await Ejecutar(() => AcademicoService.ActualizarCarrera(dto), "Se guardó la carrera."))
+        {
+            enEdicion = null;
+            await Cargar();
+        }
+    }
+
+    private async Task EliminarCarrera()
+    {
+        if (carreraAEliminar is null) return;
+        CarreraDTO c = carreraAEliminar;
+        if (await Ejecutar(() => AcademicoService.EliminarCarrera(c.IdCarrera), $"Se eliminó la carrera «{c.Nombre}»."))
+            await Cargar();
+    }
+
+    private async Task EliminarFacultad()
+    {
+        if (facultadAEliminar is null) return;
+        FacultadDTO f = facultadAEliminar;
+        if (await Ejecutar(() => AcademicoService.EliminarFacultad(f.IdFacultad), $"Se eliminó «{f.Nombre}»."))
+            await Cargar();
     }
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- F-02: los errores que no pasan por Jakarta REST (rutas fuera de /api/v1, fallas del contenedor)
+     responden JSON en español en lugar de la página HTML de GlassFish. Los de /api/v1 los
+     manejan BLExceptionMapper, EntradaInvalidaMapper y ErrorGeneralMapper. -->
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+    <mime-mapping>
+        <extension>json</extension>
+        <mime-type>application/json;charset=UTF-8</mime-type>
+    </mime-mapping>
+    <error-page>
+        <error-code>404</error-code>
+        <location>/errores/no-encontrado.json</location>
+    </error-page>
+    <error-page>
+        <error-code>405</error-code>
+        <location>/errores/no-permitido.json</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/errores/error-interno.json</location>
+    </error-page>
+    <error-page>
+        <exception-type>java.lang.Throwable</exception-type>
+        <location>/errores/error-interno.json</location>
+    </error-page>
+</web-app>

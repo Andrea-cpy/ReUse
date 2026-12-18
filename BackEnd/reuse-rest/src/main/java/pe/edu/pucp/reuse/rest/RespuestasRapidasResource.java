@@ -37,7 +37,7 @@ public class RespuestasRapidasResource {
     @GET
     public Response listarPorCreador(@QueryParam("creador") int idCreador) throws BLException {
         if (idCreador <= 0) {
-            return Respuestas.solicitudInvalida("Debe indicar el creador (?creador=ID)");
+            return Respuestas.solicitudInvalida("Debe indicar el creador");
         }
         return Response.ok(ChatMapper.respuestasToDTOs(respuestaBL.listarPorCreador(idCreador))).build();
     }

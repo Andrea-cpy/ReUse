@@ -6,9 +6,25 @@ package pe.edu.pucp.reuse.bl;
  * convierten en BLException con un mensaje claro.
  */
 public class BLException extends Exception {
-    
+
+    /** L12-04: codigo para que el cliente distinga el caso, sin mostrarlo al usuario. */
+    public static final String CUENTA_SUSPENDIDA = "CUENTA_SUSPENDIDA";
+
+    private String codigo;
+
     public BLException(String mensaje) {
         super(mensaje);
+    }
+
+    /** L12-04: error de negocio con un codigo (por ejemplo CUENTA_SUSPENDIDA). */
+    public static BLException conCodigo(String mensaje, String codigo) {
+        BLException ex = new BLException(mensaje);
+        ex.codigo = codigo;
+        return ex;
+    }
+
+    public String getCodigo() {
+        return codigo;
     }
 
     public BLException(String mensaje, Throwable causa) {

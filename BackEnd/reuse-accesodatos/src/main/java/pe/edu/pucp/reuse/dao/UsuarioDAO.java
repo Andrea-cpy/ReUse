@@ -14,6 +14,9 @@ public interface UsuarioDAO extends DAO<UsuarioPUCP> {
 
     int actualizarEstadoCuenta(int idUsuario, EstadoCuenta estadoCuenta) throws SQLException;
 
+    /** L12-04: pasa la cuenta a SUSPENDIDA guardando el motivo y la fecha (la de la base de datos). */
+    int suspender(int idUsuario, String motivo) throws SQLException;
+
     // Marca la cuenta como verificada y ACTIVA.
     int verificarCuenta(int idUsuario) throws SQLException;
 

@@ -2,9 +2,11 @@
 @page "/admin/categorias/{Id:int}/editar"
 @inherits PaginaBase
 @inject ICategoriaService CategoriaService
+@inject IAcademicoService AcademicoService
 @inject NavigationManager Nav
 
-@* RF-06: registrar (POST /categorias) y modificar (PUT /categorias/{id}) *@
+@* RF-06: registrar (POST /categorias) y modificar (PUT /categorias/{id}).
+   C02: una categoría nueva se registra junto con su primer material académico. *@
 
 <PageTitle>@(Id.HasValue ? "Editar" : "Nueva") categoría · Admin ReUse</PageTitle>
 
@@ -12,9 +14,16 @@
 
 <Alertas Error="@Error" />
 
+@* L12-05: indicador mientras llegan los datos *@
+@if (cargando)
+{
+    <Cargando />
+}
+else
+{
 <div class="row">
     <div class="col-lg-7">
-        <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="categoria">
+        <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="categoria" novalidate>
             <DataAnnotationsValidator />
             <div class="ru-card ru-card-body">
                 <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
@@ -27,6 +36,22 @@
                     <label class="form-label" for="descripcion">Descripción</label>
                     <AreaTexto id="descripcion" class="form-control" rows="3" maxlength="300" @bind-Value="modelo.Descripcion" />
                 </div>
+                @if (!Id.HasValue)
+                {
+                    <h2 class="h3 mt-4 mb-1">Primer material académico</h2>
+                    <p class="small-muted">Toda categoría debe tener al menos un material.</p>
+                    <div class="mb-3">
+                        <label class="form-label requerido" for="material">Título del material</label>
+                        <InputTexto id="material" class="form-control" maxlength="200" @bind-Value="modelo.TituloMaterial" />
+                        <ValidationMessage For="() => modelo.TituloMaterial" />
+                    </div>
+                    <label class="form-label requerido">Carreras relacionadas</label>
+                    <SelectorCarreras Carreras="carreras" Seleccionadas="modelo.Carreras" OnCambio="() => errorCarreras = null" AltoMaximo="16rem" />
+                    @if (!string.IsNullOrEmpty(errorCarreras))
+                    {
+                        <div class="validation-message mt-1">@errorCarreras</div>
+                    }
+                }
                 <div class="d-flex justify-content-end gap-2 mt-4">
                     <NavLink class="btn btn-light align-self-start" href="admin/categorias">Cancelar</NavLink>
                     <div class="text-end"><BotonEnviar Texto="Guardar" Procesando="@Procesando" /></div>
@@ -35,33 +60,55 @@
         </EditForm>
     </div>
 </div>
+}
 
 @code {
+    private bool cargando = true;
     [Parameter] public int? Id { get; set; }
 
     private CategoriaModelo modelo = new();
+    private List<CarreraDTO> carreras = [];
+    private string? errorCarreras;
 
     protected override async Task OnParametersSetAsync()
     {
         modelo = new CategoriaModelo();
+        if (!Id.HasValue)
+        {
+            await Ejecutar(async () => carreras = await AcademicoService.ListarTodasLasCarreras());
+        }
         if (Id.HasValue)
         {
             await Ejecutar(async () =>
             {
                 CategoriaMaterialDTO c = await CategoriaService.Obtener(Id.Value) ?? throw new ServicioException("No existe la categoría.");
-                modelo = new CategoriaModelo { Nombre = c.Nombre ?? "", Descripcion = c.Descripcion ?? "", Activo = c.Activo };
+                modelo = new CategoriaModelo { Nombre = c.Nombre ?? "", Descripcion = c.Descripcion ?? "", Activo = c.Activo, TituloMaterial = "-" };
             });
         }
+        cargando = false;
     }
 
     private async Task Guardar()
     {
+        if (!Id.HasValue && modelo.Carreras.Count == 0)
+        {
+            errorCarreras = "Marca al menos una carrera para el material.";
+            return;
+        }
         CategoriaMaterialDTO dto = new()
         {
             IdCategoria = Id ?? 0,
             Nombre = modelo.Nombre.Trim(),
             Descripcion = modelo.Descripcion.Trim(),
-            Activo = modelo.Activo
+            Activo = modelo.Activo,
+            Materiales = Id.HasValue ? [] :
+            [
+                new MaterialAcademicoDTO
+                {
+                    Titulo = modelo.TituloMaterial.Trim(),
+                    Carreras = modelo.Carreras.Select(id => new CarreraDTO { IdCarrera = id }).ToList()
+                }
+            ]
         };
         bool ok = Id.HasValue
             ? await Ejecutar(() => CategoriaService.Actualizar(dto))
@@ -75,5 +122,10 @@
         public string Nombre { get; set; } = "";
         public string Descripcion { get; set; } = "";
         public bool Activo { get; set; } = true;
+
+        // C02: solo al registrar (en la edición se llena con un valor de relleno para pasar la validación).
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El título del material es obligatorio.")]
+        public string TituloMaterial { get; set; } = "";
+        public HashSet<int> Carreras { get; set; } = [];
     }
 }

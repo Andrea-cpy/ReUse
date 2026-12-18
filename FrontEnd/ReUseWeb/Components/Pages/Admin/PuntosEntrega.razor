@@ -3,7 +3,8 @@
 @inject IPuntoEntregaService PuntoEntregaService
 
 @* RF-05: puntos de entrega → GET /puntos-entrega y DELETE /puntos-entrega/{id}.
-   La eliminación es lógica (activo = 0) y PuntoEntregaBL la rechaza si hay citas pendientes en ese punto. *@
+   La eliminación es lógica (activo = 0) y PuntoEntregaBL la rechaza, igual que la edición, si el punto tiene
+   transacciones activas (C17). *@
 
 <PageTitle>Puntos de entrega · Admin ReUse</PageTitle>
 
@@ -30,6 +31,12 @@ else if (Visibles.Any())
                 <div class="ru-card ru-card-body h-100 d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <span class="ru-avatar"><i class="bi bi-geo-alt"></i></span>
+                        @if (p.TieneTransaccionesActivas)
+                        {
+                            <span class="badge text-bg-warning" title="Tiene citas de transacciones en curso: no se puede editar ni eliminar.">
+                                <i class="bi bi-lock me-1"></i>Con transacciones activas
+                            </span>
+                        }
                     </div>
                     <div class="fw-semibold">@p.Nombre</div>
                     <div class="small-muted mb-3">@p.Referencia</div>
@@ -39,7 +46,8 @@ else if (Visibles.Any())
                             <a class="btn btn-light btn-sm" href="@p.Ubicacion" target="_blank" rel="noopener"><i class="bi bi-map"></i> Mapa</a>
                         }
                         <NavLink class="btn btn-light btn-sm" href="@($"admin/puntos-entrega/{p.IdPuntoEntrega}/editar")"><i class="bi bi-pencil"></i> Editar</NavLink>
-                        <button class="btn btn-light btn-sm text-danger ms-auto" title="Eliminar" @onclick="() => { aEliminar = p; mostrarEliminar = true; }"><i class="bi bi-trash"></i></button>
+                        <button class="btn btn-light btn-sm text-danger ms-auto" disabled="@p.TieneTransaccionesActivas"
+                                title="@(p.TieneTransaccionesActivas ? "No se puede eliminar: tiene transacciones activas" : "Eliminar")" @onclick="() => { aEliminar = p; mostrarEliminar = true; }"><i class="bi bi-trash"></i></button>
                     </div>
                 </div>
             </div>
@@ -51,9 +59,9 @@ else
     <div class="ru-card"><EstadoVacio Icono="bi-geo-alt" Titulo="Sin puntos de entrega" Mensaje="Prueba con otro texto o registra un punto nuevo." /></div>
 }
 
-<ModalConfirmacion @bind-Visible="mostrarEliminar" Titulo="Eliminar punto de entrega" TextoConfirmar="Eliminar" ClaseBoton="btn-danger" OnConfirmar="Eliminar">
-    <p class="mb-2">¿Eliminar «<strong>@(aEliminar?.Nombre)</strong>»?</p>
-    <p class="small-muted mb-0">Dejará de aparecer al programar nuevas citas. No se puede eliminar si tiene citas pendientes.</p>
+<ModalConfirmacion @bind-Visible="mostrarEliminar" Titulo="Eliminar punto de entrega" TextoConfirmar="Sí, eliminar" ClaseBoton="btn-danger" OnConfirmar="Eliminar">
+    <p class="mb-2">¿Eliminar el punto de entrega «<strong>@(aEliminar?.Nombre)</strong>»? Esta acción no se puede deshacer.</p>
+    <p class="small-muted mb-0">Dejará de aparecer al programar nuevas citas. No se puede eliminar si tiene transacciones activas.</p>
 </ModalConfirmacion>
 
 @code {

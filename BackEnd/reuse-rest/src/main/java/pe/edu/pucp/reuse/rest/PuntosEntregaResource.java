@@ -44,7 +44,7 @@ public class PuntosEntregaResource {
     public Response findById(@PathParam("id") int id) throws BLException {
         PuntoEntrega punto = puntoEntregaBL.findById(id);
         if (punto == null) {
-            return Respuestas.noEncontrado("El punto de entrega no existe o ya no esta disponible");
+            return Respuestas.noEncontrado("El punto de entrega no existe o ya no está disponible");
         }
         return Response.ok(PuntoEntregaMapper.toDTO(punto)).build();
     }

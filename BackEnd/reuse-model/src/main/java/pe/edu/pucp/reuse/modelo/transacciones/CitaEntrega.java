@@ -10,6 +10,9 @@ public class CitaEntrega extends Registro {
     private int idCita;
     private LocalDateTime fechaHora;
     private EstadoCita estado;
+    // C05: cada parte confirma la cita por separado; con ambas la cita queda CONFIRMADA.
+    private boolean confirmacionComprador;
+    private boolean confirmacionVendedor;
 
     private PuntoEntrega puntoEntrega;
     private Transaccion transaccion;
@@ -47,6 +50,22 @@ public class CitaEntrega extends Registro {
 
     public void setEstado(EstadoCita estado) {
         this.estado = estado;
+    }
+
+    public boolean isConfirmacionComprador() {
+        return confirmacionComprador;
+    }
+
+    public void setConfirmacionComprador(boolean confirmacionComprador) {
+        this.confirmacionComprador = confirmacionComprador;
+    }
+
+    public boolean isConfirmacionVendedor() {
+        return confirmacionVendedor;
+    }
+
+    public void setConfirmacionVendedor(boolean confirmacionVendedor) {
+        this.confirmacionVendedor = confirmacionVendedor;
     }
 
     public PuntoEntrega getPuntoEntrega() {

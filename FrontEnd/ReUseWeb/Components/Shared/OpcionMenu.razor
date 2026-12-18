@@ -1,0 +1,21 @@
+@* Opción de un menú desplegable hecho con estado de Blazor (C03, "Gestionar" del chat).
+   Si Razon tiene texto, la opción se muestra deshabilitada y explica por qué. *@
+
+<button type="button" class="dropdown-item d-flex align-items-start gap-2" disabled="@(Razon is not null)" @onclick="OnElegir">
+    <i class="bi @Icono mt-1"></i>
+    <span>
+        <span class="d-block">@Texto</span>
+        @if (Razon is not null)
+        {
+            <span class="d-block small text-wrap text-body-secondary">@Razon</span>
+        }
+    </span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Icono { get; set; } = "";
+    [Parameter, EditorRequired] public string Texto { get; set; } = "";
+    /// <summary>Motivo por el que la opción no está disponible (null si se puede elegir).</summary>
+    [Parameter] public string? Razon { get; set; }
+    [Parameter] public EventCallback OnElegir { get; set; }
+}

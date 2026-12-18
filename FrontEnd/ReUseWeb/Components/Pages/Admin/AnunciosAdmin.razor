@@ -7,7 +7,7 @@
 
 <PageTitle>Anuncios · Admin ReUse</PageTitle>
 
-<EncabezadoPagina Titulo="Anuncios" Subtitulo="Supervisa las publicaciones. Los anuncios reportados quedan OBSERVADOS hasta que los revises." />
+<EncabezadoPagina Titulo="Anuncios" Subtitulo="Supervisa las publicaciones. Los anuncios reportados quedan en observación hasta que los revises." />
 
 <Alertas Error="@Error" Exito="@Exito" />
 
@@ -77,8 +77,9 @@
     }
 </div>
 
-<ModalConfirmacion Visible="seleccionado is not null" VisibleChanged="@(v => { if (!v) seleccionado = null; })"
-                   Titulo="@TituloAccion" TextoConfirmar="Confirmar"
+@* C15: el modal usa su propio bool; antes VisibleChanged dejaba seleccionado en null antes de OnConfirmar y no se moderaba nada. *@
+<ModalConfirmacion @bind-Visible="mostrarModal"
+                   Titulo="@TituloAccion" TextoConfirmar="@TextoAccion"
                    ClaseBoton="@(accion == "HABILITAR" ? "btn-primary" : "btn-danger")"
                    Mensaje="@MensajeAccion" OnConfirmar="Moderar" />
 
@@ -88,6 +89,7 @@
     private string filtro = "";
     private string texto = "";
     private AnuncioDTO? seleccionado;
+    private bool mostrarModal;
     private string accion = "";
     private bool cargando = true;
 
@@ -106,9 +108,16 @@
 
     private string MensajeAccion => accion switch
     {
-        "OBSERVAR" => $"«{seleccionado?.Titulo}» dejará de mostrarse en el catálogo hasta que lo habilites.",
-        "ARCHIVAR" => $"«{seleccionado?.Titulo}» se archivará: sale del catálogo sin borrarse. Se avisará al vendedor.",
-        _ => $"«{seleccionado?.Titulo}» volverá a estar DISPONIBLE en el catálogo."
+        "OBSERVAR" => $"¿Observar el anuncio «{seleccionado?.Titulo}»? Dejará de mostrarse en el catálogo hasta que lo habilites. Se avisará al vendedor.",
+        "ARCHIVAR" => $"¿Archivar el anuncio «{seleccionado?.Titulo}»? Sale del catálogo sin borrarse, se rechazan sus ofertas pendientes y se cierran sus conversaciones. Se avisará al vendedor y a los compradores.",
+        _ => $"¿Habilitar el anuncio «{seleccionado?.Titulo}»? Volverá a estar disponible en el catálogo. Se avisará al vendedor."
+    };
+
+    private string TextoAccion => accion switch
+    {
+        "OBSERVAR" => "Sí, observar",
+        "ARCHIVAR" => "Sí, archivar",
+        _ => "Sí, habilitar"
     };
 
     protected override async Task OnInitializedAsync() => await Cargar();
@@ -125,6 +134,7 @@
     {
         seleccionado = anuncio;
         accion = nuevaAccion;
+        mostrarModal = true;
     }
 
     private async Task Moderar()

@@ -24,6 +24,8 @@ public class Anuncio extends Registro {
     private CondicionMaterial condicion;
     private EstadoAnuncio estado;
     private LocalDateTime fechaPublicacion;
+    // L12-06: reportes sin resolver (lo calcula la base de datos al listar).
+    private int reportesPendientes;
 
     private UsuarioPUCP vendedor;
     private MaterialAcademico materialAcademico;
@@ -183,6 +185,20 @@ public class Anuncio extends Registro {
         if (transacciones.remove(transaccion) && transaccion.getAnuncio() == this) {
             transaccion.setAnuncio(null);
         }
+    }
+
+    /** L12-06: reportes PENDIENTE del anuncio (los calcula la base de datos al listarlo). */
+    public int getReportesPendientes() {
+        return reportesPendientes;
+    }
+
+    public void setReportesPendientes(int reportesPendientes) {
+        this.reportesPendientes = reportesPendientes;
+    }
+
+    /** L12-06: "Reportado · en revisión" mientras tenga reportes sin resolver. */
+    public boolean isEnRevision() {
+        return reportesPendientes > 0;
     }
 
     public void agregarImagen(ImagenProducto imagen) {

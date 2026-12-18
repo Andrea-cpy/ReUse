@@ -19,6 +19,8 @@ public class AnuncioDTO {
     private int idCategoria;
     private String nombreCategoria;
     private List<String> imagenes = new ArrayList<>();
+    // L12-06: tiene reportes sin resolver; se muestra la etiqueta "Reportado · en revisión".
+    private boolean enRevision;
 
     public AnuncioDTO() {
     }
@@ -125,6 +127,14 @@ public class AnuncioDTO {
 
     public void setNombreCategoria(String nombreCategoria) {
         this.nombreCategoria = nombreCategoria;
+    }
+
+    public boolean isEnRevision() {
+        return enRevision;
+    }
+
+    public void setEnRevision(boolean enRevision) {
+        this.enRevision = enRevision;
     }
 
     public List<String> getImagenes() {

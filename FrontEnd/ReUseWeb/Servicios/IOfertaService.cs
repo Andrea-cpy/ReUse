@@ -6,6 +6,8 @@ namespace ReUseWeb.Servicios;
 public interface IOfertaService
 {
     Task<List<OfertaDTO>> ListarPorComprador(int idComprador);
+    /// <summary>C01: ofertas que recibe el vendedor por sus anuncios.</summary>
+    Task<List<OfertaDTO>> ListarPorVendedor(int idVendedor);
     Task<OfertaDTO> Ofertar(int idComprador, int idAnuncio, decimal monto);
     Task Retirar(int idOferta);
     Task<TransaccionCreadaDTO> Aceptar(int idOferta);

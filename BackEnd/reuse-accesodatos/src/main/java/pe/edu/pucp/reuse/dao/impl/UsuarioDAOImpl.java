@@ -133,6 +133,21 @@ public class UsuarioDAOImpl extends UsuarioBaseDAOImpl<UsuarioPUCP> implements U
     }
 
     @Override
+    public int suspender(int idUsuario, String motivo) throws SQLException {
+        String sql = "{call suspender_usuario(?, ?, ?)}";
+        Connection conn = abrirConexion();
+        try (CallableStatement cmd = conn.prepareCall(sql)) {
+            cmd.setInt("p_id", idUsuario);
+            cmd.setString("p_motivo", motivo);
+            cmd.registerOutParameter("p_filas", Types.INTEGER);
+            cmd.execute();
+            return cmd.getInt("p_filas");
+        } finally {
+            cerrarConexion(conn);
+        }
+    }
+
+    @Override
     public int verificarCuenta(int idUsuario) throws SQLException {
         String sql = "{call verificar_usuario(?, ?)}";
         Connection conn = abrirConexion();

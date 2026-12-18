@@ -6,6 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 import pe.edu.pucp.reuse.dao.AnuncioDAO;
 import pe.edu.pucp.reuse.dao.ImagenProductoDAO;
@@ -108,17 +110,28 @@ public class AnuncioDAOImpl extends RegistroDAOImpl<Anuncio> implements AnuncioD
     @Override
     public ArrayList<Anuncio> findAll() throws SQLException {
         String sql = "{call listar_anuncios()}";
+        ArrayList<Anuncio> anuncios = new ArrayList<>();
+        Map<Integer, Anuncio> porId = new HashMap<>();
         Connection conn = abrirConexion();
         try (CallableStatement cmd = conn.prepareCall(sql);
              ResultSet rs = cmd.executeQuery()) {
-            ArrayList<Anuncio> anuncios = new ArrayList<>();
             while (rs.next()) {
-                anuncios.add(mapear(rs, new Anuncio()));
+                Anuncio anuncio = mapear(rs, new Anuncio());
+                anuncios.add(anuncio);
+                porId.put(anuncio.getIdAnuncio(), anuncio);
             }
-            return anuncios;
         } finally {
             cerrarConexion(conn);
         }
+        // C11: el catalogo muestra la portada, asi que el listado tambien trae las imagenes
+        // (una sola llamada para todos los anuncios, en el orden en que se registraron).
+        for (ImagenProducto imagen : new ImagenProductoDAOImpl().findAll()) {
+            Anuncio anuncio = porId.get(imagen.getAnuncio().getIdAnuncio());
+            if (anuncio != null) {
+                anuncio.agregarImagen(imagen);
+            }
+        }
+        return anuncios;
     }
 
     @Override
@@ -170,6 +183,7 @@ public class AnuncioDAOImpl extends RegistroDAOImpl<Anuncio> implements AnuncioD
         material.setIdMaterial(rs.getInt("id_material"));
         material.setTitulo(rs.getString("material_titulo"));
         anuncio.setMaterialAcademico(material);
+        anuncio.setReportesPendientes(rs.getInt("reportes_pendientes"));
         return anuncio;
     }
 }

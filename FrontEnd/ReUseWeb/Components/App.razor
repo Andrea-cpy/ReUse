@@ -15,6 +15,15 @@
 
 <body>
     <Routes @rendermode="InteractiveServer" />
+    @* C12: aviso de reconexión en español. Si existe un elemento con este id, Blazor no muestra el suyo
+       (en inglés) y solo le pone las clases components-reconnect-*; los estilos están en app.css. *@
+    <div id="components-reconnect-modal" data-nosnippet>
+        <div class="ru-reconexion">
+            <span class="ru-reconexion-intentando"><span class="spinner-border spinner-border-sm me-2"></span>Se perdió la conexión con ReUse. Reconectando…</span>
+            <span class="ru-reconexion-fallo">No se pudo reconectar. <a href="">Recarga la página</a> para continuar.</span>
+            <span class="ru-reconexion-rechazo">La sesión de la página expiró. <a href="">Recarga la página</a> para continuar.</span>
+        </div>
+    </div>
     <script src="_framework/blazor.web.js"></script>
 </body>
 

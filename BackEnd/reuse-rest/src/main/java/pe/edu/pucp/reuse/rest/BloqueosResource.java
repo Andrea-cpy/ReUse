@@ -40,7 +40,7 @@ public class BloqueosResource {
     @GET
     public Response listar(@QueryParam("usuario") int idUsuario) throws BLException {
         if (idUsuario <= 0) {
-            return Respuestas.solicitudInvalida("Debe indicar el usuario (?usuario=ID)");
+            return Respuestas.solicitudInvalida("Debe indicar el usuario");
         }
         return Response.ok(ModeracionMapper.bloqueosToDTOs(bloqueoBL.listarPorBloqueador(idUsuario))).build();
     }
@@ -60,7 +60,7 @@ public class BloqueosResource {
     @POST
     public Response bloquear(BloqueoDTO dto) throws BLException {
         if (dto == null) {
-            return Respuestas.solicitudInvalida("Debe indicar quien bloquea y a quien");
+            return Respuestas.solicitudInvalida("Debe indicar quién bloquea y a quién");
         }
         Bloqueo bloqueo = new Bloqueo(UsuarioMapper.referencia(dto.getIdBloqueador()),
                 UsuarioMapper.referencia(dto.getIdBloqueado()));

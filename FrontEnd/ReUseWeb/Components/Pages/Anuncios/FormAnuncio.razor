@@ -22,7 +22,7 @@
 }
 else
 {
-    <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="anuncio">
+    <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="anuncio" novalidate>
         <DataAnnotationsValidator />
         <div class="row g-4">
             <div class="col-lg-8">
@@ -50,16 +50,18 @@ else
                                 }
                             </InputSelect>
                             <ValidationMessage For="() => modelo.IdMaterial" />
+                            @* C02: si el material no está en la lista, el estudiante lo crea sin salir del formulario *@
+                            <button type="button" class="btn btn-link btn-sm p-0 mt-1 text-start" @onclick="AbrirNuevoMaterial">¿No encuentras el material académico? Crea uno.</button>
                         </div>
                         <div class="col-12">
                             <label class="form-label requerido" for="titulo">Título del anuncio</label>
-                            <InputTexto id="titulo" class="form-control" maxlength="120" @bind-Value="modelo.Titulo"
+                            <InputTexto id="titulo" class="form-control" maxlength="150" @bind-Value="modelo.Titulo"
                                        placeholder="Ej. Cálculo de una variable — Stewart 8va ed." />
                             <ValidationMessage For="() => modelo.Titulo" />
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="descripcion">Descripción</label>
-                            <AreaTexto id="descripcion" class="form-control" rows="4" @bind-Value="modelo.Descripcion"
+                            <AreaTexto id="descripcion" class="form-control" rows="4" maxlength="2000" @bind-Value="modelo.Descripcion"
                                            placeholder="Estado, ediciones, si incluye algo adicional…" />
                         </div>
                     </div>
@@ -87,42 +89,53 @@ else
                     </div>
                 </div>
 
-                @* ---------- Fotos (RF-02): se envían como URLs en AnuncioDTO.Imagenes ---------- *@
+                @* ---------- Fotos (RF-02): solo enlaces. ReUse no guarda archivos: para tener un enlace se usa
+                     un servicio gratuito externo (ServicioCrearEnlace). La BL descarga cada enlace y valida tipo y peso. ---------- *@
                 <div class="ru-card ru-card-body mt-4">
                     <h2 class="h3 mb-1">3. Fotos</h2>
-                    @if (EsEdicion)
+                    <p class="small-muted mb-3">Pega el enlace directo de cada foto (JPG, PNG o WEBP, hasta 5 MB). Máximo @MaximoFotos fotos; la primera es la portada.</p>
+
+                    @if (!string.IsNullOrEmpty(errorFotos))
                     {
-                        <p class="small-muted mb-3">Las fotos se registran al publicar el anuncio.</p>
-                        @if (imagenesActuales.Any())
-                        {
-                            <div class="d-flex flex-wrap gap-2">
-                                @foreach (string url in imagenesActuales)
-                                {
-                                    <img src="@url" alt="Foto del anuncio" class="rounded border" style="width:96px;height:96px;object-fit:cover" />
-                                }
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="small-muted">Este anuncio no tiene fotos.</div>
-                        }
+                        <div class="alert alert-danger py-2 small" role="alert">@errorFotos</div>
                     }
-                    else
+
+                    @if (modelo.Fotos.Count > 0)
                     {
-                        <p class="small-muted mb-3">Pega el enlace de cada foto (jpg, png o webp, hasta 5 MB). Máximo @MaximoFotos fotos; la primera es la portada.</p>
-                        @for (int i = 0; i < modelo.Fotos.Count; i++)
-                        {
-                            FotoModelo foto = modelo.Fotos[i];
-                            <div class="input-group mb-2">
-                                <span class="input-group-text"><i class="bi bi-image"></i></span>
-                                <InputTexto class="form-control" @bind-Value="foto.Url" placeholder="https://…/foto.jpg" aria-label="@($"URL de la foto {i + 1}")" />
-                                <button type="button" class="btn btn-light text-danger" title="Quitar foto" @onclick="() => modelo.Fotos.Remove(foto)"><i class="bi bi-x-lg"></i></button>
-                            </div>
-                        }
-                        @if (modelo.Fotos.Count < MaximoFotos)
-                        {
-                            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => modelo.Fotos.Add(new FotoModelo())"><i class="bi bi-plus-lg me-1"></i> Agregar foto</button>
-                        }
+                        <div class="d-flex flex-wrap gap-3 mb-3">
+                            @foreach (FotoModelo foto in modelo.Fotos)
+                            {
+                                bool portada = ReferenceEquals(foto, modelo.Fotos[0]);
+                                <div class="position-relative" style="width:110px">
+                                    <ImagenMaterial Categoria="@NombreCategoriaElegida" Url="@foto.Url" Tamano="mini" />
+                                    @if (portada)
+                                    {
+                                        <span class="badge text-bg-primary position-absolute top-0 start-0 m-1">Portada</span>
+                                    }
+                                    <button type="button" class="btn btn-light btn-sm position-absolute top-0 end-0 m-1 py-0 px-1 text-danger"
+                                            title="@($"Quitar la {foto.Nombre.ToLower()}")" aria-label="@($"Quitar la {foto.Nombre.ToLower()}")"
+                                            disabled="@Procesando" @onclick="() => QuitarFoto(foto)"><i class="bi bi-x-lg"></i></button>
+                                    <div class="small text-truncate mt-1" title="@foto.Url">@foto.Nombre</div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (modelo.Fotos.Count < MaximoFotos)
+                    {
+                        <label class="form-label" for="foto-enlace">Enlace directo a la foto</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
+                            <input id="foto-enlace" class="form-control" @bind="enlaceNuevo" @bind:event="oninput" placeholder="https://i.postimg.cc/…/foto.jpg" />
+                            <button type="button" class="btn btn-outline-primary" disabled="@string.IsNullOrWhiteSpace(enlaceNuevo)" @onclick="AgregarEnlace">
+                                <i class="bi bi-plus-lg me-1"></i> Agregar foto
+                            </button>
+                        </div>
+                        <div class="small-muted mt-2">
+                            <i class="bi bi-question-circle me-1"></i>¿Tu foto no tiene enlace?
+                            <a href="@ServicioCrearEnlace" target="_blank" rel="noopener noreferrer">Crea tu enlace URL gratis <i class="bi bi-box-arrow-up-right"></i></a>:
+                            sube ahí la foto y copia el «Enlace directo».
+                        </div>
                     }
                 </div>
             </div>
@@ -143,6 +156,55 @@ else
     </EditForm>
 }
 
+@* C02: modal para crear un material académico (estado de Blazor, sin JavaScript de Bootstrap).
+   Está fuera del EditForm para que sus botones no envíen el anuncio. *@
+@if (mostrarNuevoMaterial)
+{
+    <div class="ru-modal-fondo" @onclick="CerrarNuevoMaterial">
+        <div class="ru-modal" @onclick:stopPropagation="true">
+            <div class="ru-modal-header">
+                <h2 class="h5 mb-0">Nuevo material académico</h2>
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CerrarNuevoMaterial"></button>
+            </div>
+            <div class="ru-modal-body">
+                @if (!string.IsNullOrEmpty(errorMaterial))
+                {
+                    <div class="alert alert-danger py-2 small" role="alert">@errorMaterial</div>
+                }
+                <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
+                <div class="mb-3">
+                    <label class="form-label requerido" for="nuevo-titulo">Título</label>
+                    <input id="nuevo-titulo" class="form-control" maxlength="200" @bind="nuevoMaterial.Titulo"
+                           placeholder="Ej. Física para ciencias e ingeniería" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label requerido" for="nuevo-categoria">Categoría</label>
+                    <select id="nuevo-categoria" class="form-select" @bind="nuevoMaterial.IdCategoria">
+                        <option value="0">Selecciona…</option>
+                        @foreach (CategoriaMaterialDTO c in categorias)
+                        {
+                            <option value="@c.IdCategoria">@c.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <label class="form-label requerido">Carreras relacionadas</label>
+                @if (carreras.Count == 0)
+                {
+                    <Cargando />
+                }
+                else
+                {
+                    <SelectorCarreras Carreras="carreras" Seleccionadas="carrerasNuevoMaterial" Prefijo="nuevo" AltoMaximo="14rem" />
+                }
+            </div>
+            <div class="ru-modal-footer">
+                <button type="button" class="btn btn-light" @onclick="CerrarNuevoMaterial">Cancelar</button>
+                <BotonAccion Texto="Crear material" Clase="btn-primary" Procesando="@Procesando" OnClick="CrearMaterial" />
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter] public int? Id { get; set; }
 
@@ -152,15 +214,27 @@ else
     private List<MaterialAcademicoDTO> materiales = [];
     private int idCategoria;
     private bool cargando = true;
-    private List<string> imagenesActuales = [];
+
+    // C02: modal "Crea uno"
+    private bool mostrarNuevoMaterial;
+    private MaterialAcademicoDTO nuevoMaterial = new();
+    private HashSet<int> carrerasNuevoMaterial = [];
+    private List<CarreraDTO> carreras = [];
+    private string? errorMaterial;
 
     // Mismo máximo que valida la capa de negocio (ImagenProductoBLImpl).
     private const int MaximoFotos = 5;
 
-    private List<string> UrlsFotos => modelo.Fotos
-        .Select(f => f.Url.Trim())
-        .Where(u => u.Length > 0)
-        .ToList();
+    /// <summary>
+    /// L12-01: servicio gratuito y sin registro para obtener el enlace directo de una foto (ReUse no guarda archivos).
+    /// Para usar otro, basta con cambiar esta dirección.
+    /// </summary>
+    private const string ServicioCrearEnlace = "https://postimages.org/es/";
+
+    private string? errorFotos;
+    private string enlaceNuevo = "";
+
+    private string? NombreCategoriaElegida => materiales.FirstOrDefault(m => m.IdMaterial == modelo.IdMaterial)?.NombreCategoria;
 
     private IEnumerable<MaterialAcademicoDTO> MaterialesVisibles =>
         materiales.Where(m => idCategoria == 0 || m.IdCategoria == idCategoria).OrderBy(m => m.Titulo);
@@ -176,7 +250,7 @@ else
             modelo = new AnuncioModelo();
             if (EsEdicion)
             {
-                AnuncioDTO? a = await AnuncioService.Obtener(Id!.Value);
+                AnuncioDTO? a = await AnuncioService.Obtener(Id!.Value, idUsuario);
                 if (a is null || a.IdVendedor != idUsuario)
                 {
                     throw new ServicioException("El anuncio no existe o no es tuyo.");
@@ -189,10 +263,11 @@ else
                     Condicion = a.Condicion ?? "USADO",
                     Precio = a.Precio,
                     Estado = a.Estado ?? "DISPONIBLE",
-                    FechaPublicacion = a.FechaPublicacion
+                    FechaPublicacion = a.FechaPublicacion,
+                    // C11: las fotos guardadas se pueden quitar o completar al editar.
+                    Fotos = a.Imagenes.Select((url, i) => new FotoModelo { Url = url, Nombre = $"Foto {i + 1}" }).ToList()
                 };
                 idCategoria = a.IdCategoria;
-                imagenesActuales = a.Imagenes;
             }
         });
         cargando = false;
@@ -219,9 +294,94 @@ else
                 Condicion = modelo.Condicion,
                 NombreCategoria = material?.NombreCategoria,
                 TituloMaterial = material?.Titulo,
-                Imagenes = EsEdicion ? imagenesActuales : UrlsFotos
+                Imagenes = modelo.Fotos.Select(f => f.Url).Take(1).ToList()
             };
         }
+    }
+
+    // ---------- Fotos (solo enlaces) ----------
+
+    private void AgregarEnlace()
+    {
+        errorFotos = null;
+        string url = enlaceNuevo.Trim();
+        if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            errorFotos = "Pega un enlace directo que empiece con http:// o https://.";
+            return;
+        }
+        if (modelo.Fotos.Count >= MaximoFotos)
+        {
+            errorFotos = $"Puedes agregar como máximo {MaximoFotos} fotos.";
+            return;
+        }
+        if (modelo.Fotos.Any(f => f.Url == url))
+        {
+            errorFotos = "Esa foto ya está en el anuncio.";
+            return;
+        }
+        modelo.Fotos.Add(new FotoModelo { Url = url, Nombre = $"Foto {modelo.Fotos.Count + 1}" });
+        enlaceNuevo = "";
+    }
+
+    private void QuitarFoto(FotoModelo foto)
+    {
+        modelo.Fotos.Remove(foto);
+        errorFotos = null;
+    }
+
+    private async Task AbrirNuevoMaterial()
+    {
+        nuevoMaterial = new MaterialAcademicoDTO { IdCategoria = idCategoria };
+        carrerasNuevoMaterial = [];
+        errorMaterial = null;
+        mostrarNuevoMaterial = true;
+        if (carreras.Count == 0)
+        {
+            await Ejecutar(async () => carreras = await AcademicoService.ListarTodasLasCarreras());
+            errorMaterial = Error;
+            Error = null;
+        }
+    }
+
+    private void CerrarNuevoMaterial() => mostrarNuevoMaterial = false;
+
+    // Crea el material (POST /materiales) y lo deja elegido; el resto del formulario no cambia.
+    private async Task CrearMaterial()
+    {
+        if (string.IsNullOrWhiteSpace(nuevoMaterial.Titulo))
+        {
+            errorMaterial = "Escribe el título del material.";
+            return;
+        }
+        if (nuevoMaterial.IdCategoria == 0)
+        {
+            errorMaterial = "Elige la categoría del material.";
+            return;
+        }
+        if (carrerasNuevoMaterial.Count == 0)
+        {
+            errorMaterial = "Marca al menos una carrera.";
+            return;
+        }
+        MaterialAcademicoDTO dto = new()
+        {
+            Titulo = nuevoMaterial.Titulo.Trim(),
+            IdCategoria = nuevoMaterial.IdCategoria,
+            Carreras = carrerasNuevoMaterial.Select(id => new CarreraDTO { IdCarrera = id }).ToList()
+        };
+        MaterialAcademicoDTO? creado = null;
+        bool ok = await Ejecutar(async () => creado = await AcademicoService.RegistrarMaterial(dto));
+        if (!ok || creado is null)
+        {
+            errorMaterial = Error;
+            Error = null;
+            return;
+        }
+        materiales.Add(creado);
+        idCategoria = creado.IdCategoria;
+        modelo.IdMaterial = creado.IdMaterial;
+        mostrarNuevoMaterial = false;
     }
 
     private async Task Guardar()
@@ -238,7 +398,8 @@ else
             FechaPublicacion = modelo.FechaPublicacion,
             IdMaterial = modelo.IdMaterial,
             IdVendedor = idUsuario,
-            Imagenes = EsEdicion ? [] : UrlsFotos
+            // En el orden de las miniaturas: la primera es la portada. La BL descarga cada enlace y valida tipo y peso.
+            Imagenes = modelo.Fotos.Select(f => f.Url).ToList()
         };
         bool ok = EsEdicion
             ? await Ejecutar(() => AnuncioService.Actualizar(dto))
@@ -260,18 +421,21 @@ else
         public string Descripcion { get; set; } = "";
         public string Condicion { get; set; } = "USADO";
 
-        [System.ComponentModel.DataAnnotations.Range(0.1, 100000, ErrorMessage = "El precio debe ser mayor que cero.")]
+        // C13: 0 < precio < 10 000 (el precio se guarda con dos decimales), igual que AnuncioBLImpl.
+        [System.ComponentModel.DataAnnotations.Range(0.01, 9999.99, ErrorMessage = "El precio debe ser mayor que S/ 0 y menor que S/ 10 000.")]
         public decimal Precio { get; set; }
 
         public string Estado { get; set; } = "DISPONIBLE";
         public string? FechaPublicacion { get; set; }
 
-        /// <summary>Fotos del anuncio nuevo; empieza con un campo vacío.</summary>
-        public List<FotoModelo> Fotos { get; set; } = [new FotoModelo()];
+        /// <summary>L12-01: fotos en el orden en que se muestran; la primera es la portada.</summary>
+        public List<FotoModelo> Fotos { get; set; } = [];
     }
 
+    /// <summary>Una foto del anuncio: su enlace directo.</summary>
     private class FotoModelo
     {
         public string Url { get; set; } = "";
+        public string Nombre { get; set; } = "";
     }
 }

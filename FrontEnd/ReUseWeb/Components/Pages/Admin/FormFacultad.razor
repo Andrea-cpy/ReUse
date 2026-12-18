@@ -1,74 +1,140 @@
 @page "/admin/facultades/nueva"
 @page "/admin/facultades/{Id:int}/editar"
+@inherits PaginaBase
+@inject IAcademicoService AcademicoService
 @inject NavigationManager Nav
+
+@* C18: registrar (POST /facultades, con sus carreras) y cambiar el nombre (PUT /facultades/{id}).
+   Una facultad nueva debe tener al menos una carrera; en la edición las carreras se gestionan desde la lista. *@
 
 <PageTitle>@(Id.HasValue ? "Editar" : "Nueva") facultad · Admin ReUse</PageTitle>
 
 <EncabezadoPagina Titulo="@(Id.HasValue ? "Editar facultad" : "Nueva facultad")" Volver="admin/facultades" TextoVolver="Volver a facultades" />
 
+<Alertas Error="@Error" />
+
+@* L12-05: indicador mientras llegan los datos *@
+@if (cargando)
+{
+    <Cargando />
+}
+else
+{
 <div class="row">
     <div class="col-lg-7">
-        <EditForm Model="modelo" OnSubmit="@(() => Nav.NavigateTo("admin/facultades"))" FormName="facultad">
+        <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="facultad" novalidate>
+            <DataAnnotationsValidator />
             <div class="ru-card ru-card-body">
+                <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
                 <div class="mb-3">
-                    <label class="form-label" for="nombre">Nombre de la facultad</label>
-                    <InputText id="nombre" class="form-control" maxlength="120" @bind-Value="modelo.Nombre" />
-                </div>
-                <div class="form-check form-switch mb-4">
-                    <InputCheckbox id="activa" class="form-check-input" role="switch" @bind-Value="modelo.Activa" />
-                    <label class="form-check-label" for="activa">Activa</label>
+                    <label class="form-label requerido" for="nombre">Nombre de la facultad</label>
+                    <InputTexto id="nombre" class="form-control" maxlength="120" @bind-Value="modelo.Nombre" placeholder="Facultad de …" />
+                    <ValidationMessage For="() => modelo.Nombre" />
                 </div>
 
-                <label class="form-label">Carreras</label>
+                <label class="form-label @(Id.HasValue ? "" : "requerido")">Carreras</label>
+                @if (Id.HasValue)
+                {
+                    <p class="small-muted mb-2">Las carreras se agregan, editan y eliminan desde la lista de facultades.</p>
+                }
                 <ul class="list-group mb-2">
-                    @foreach (var c in modelo.Carreras)
+                    @foreach (string c in modelo.Carreras)
                     {
                         <li class="list-group-item d-flex align-items-center">
                             <span class="flex-grow-1">@c</span>
-                            <button type="button" class="btn btn-sm btn-light text-danger" @onclick="() => modelo.Carreras.Remove(c)"><i class="bi bi-x-lg"></i></button>
+                            @if (!Id.HasValue)
+                            {
+                                <button type="button" class="btn btn-sm btn-light text-danger" title="Quitar" @onclick="() => modelo.Carreras.Remove(c)"><i class="bi bi-x-lg"></i></button>
+                            }
                         </li>
                     }
                 </ul>
-                <div class="input-group mb-4">
-                    <input class="form-control" placeholder="Nombre de la carrera" @bind="nuevaCarrera" />
-                    <button type="button" class="btn btn-outline-primary" @onclick="AgregarCarrera">Agregar</button>
-                </div>
+                @if (!Id.HasValue)
+                {
+                    <div class="input-group mb-1">
+                        <input class="form-control" maxlength="120" placeholder="Nombre de la carrera" @bind="nuevaCarrera" aria-label="Nombre de la carrera" />
+                        <button type="button" class="btn btn-outline-primary" @onclick="AgregarCarrera">Agregar</button>
+                    </div>
+                    @if (!string.IsNullOrEmpty(errorCarreras))
+                    {
+                        <div class="validation-message">@errorCarreras</div>
+                    }
+                }
 
-                <div class="d-flex justify-content-end gap-2">
-                    <NavLink class="btn btn-light" href="admin/facultades">Cancelar</NavLink>
-                    <button type="submit" class="btn btn-primary">Guardar</button>
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <NavLink class="btn btn-light align-self-start" href="admin/facultades">Cancelar</NavLink>
+                    <div class="text-end"><BotonEnviar Texto="Guardar" Procesando="@Procesando" /></div>
                 </div>
             </div>
         </EditForm>
     </div>
 </div>
+}
 
 @code {
+    private bool cargando = true;
     [Parameter] public int? Id { get; set; }
 
     private FacultadModelo modelo = new();
     private string nuevaCarrera = "";
+    private string? errorCarreras;
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        var f = Id.HasValue ? DatosDemo.Facultades.FirstOrDefault(x => x.Id == Id) : null;
-        modelo = f is null ? new FacultadModelo() : new FacultadModelo { Nombre = f.Nombre, Activa = f.Activa, Carreras = f.Carreras.ToList() };
+        modelo = new FacultadModelo();
+        if (Id.HasValue)
+        {
+            await Ejecutar(async () =>
+            {
+                FacultadDTO f = await AcademicoService.ObtenerFacultad(Id.Value) ?? throw new ServicioException("No existe la facultad.");
+                modelo = new FacultadModelo
+                {
+                    Nombre = f.Nombre ?? "",
+                    Carreras = f.Carreras.Select(c => c.Nombre ?? "").OrderBy(n => n).ToList()
+                };
+            });
+        }
+        cargando = false;
     }
 
-    // Solo actualiza la lista en pantalla; no registra nada
     private void AgregarCarrera()
     {
-        if (!string.IsNullOrWhiteSpace(nuevaCarrera))
+        string nombre = nuevaCarrera.Trim();
+        if (nombre.Length == 0) return;
+        if (modelo.Carreras.Any(c => string.Equals(c, nombre, StringComparison.OrdinalIgnoreCase)))
         {
-            modelo.Carreras.Add(nuevaCarrera.Trim());
-            nuevaCarrera = "";
+            errorCarreras = "Esa carrera ya está en la lista.";
+            return;
         }
+        modelo.Carreras.Add(nombre);
+        nuevaCarrera = "";
+        errorCarreras = null;
+    }
+
+    private async Task Guardar()
+    {
+        if (!Id.HasValue && modelo.Carreras.Count == 0)
+        {
+            errorCarreras = "Agrega al menos una carrera.";
+            return;
+        }
+        errorCarreras = null;
+        FacultadDTO dto = new()
+        {
+            IdFacultad = Id ?? 0,
+            Nombre = modelo.Nombre.Trim(),
+            Carreras = Id.HasValue ? [] : modelo.Carreras.Select(c => new CarreraDTO { Nombre = c }).ToList()
+        };
+        bool ok = Id.HasValue
+            ? await Ejecutar(() => AcademicoService.ActualizarFacultad(dto))
+            : await Ejecutar(() => AcademicoService.RegistrarFacultad(dto));
+        if (ok) Nav.NavigateTo("admin/facultades");
     }
 
     private class FacultadModelo
     {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El nombre es obligatorio.")]
         public string Nombre { get; set; } = "";
-        public bool Activa { get; set; } = true;
-        public List<string> Carreras { get; set; } = new();
+        public List<string> Carreras { get; set; } = [];
     }
 }
