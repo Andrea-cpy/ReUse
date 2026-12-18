@@ -57,22 +57,63 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     // Recuperacion de contrasena: codigo de 6 digitos, 15 minutos de validez y 5 intentos.
     private static final int MINUTOS_VALIDEZ_CODIGO = 15;
     private static final int INTENTOS_MAXIMOS_CODIGO = 5;
+    // Contra la fuerza bruta: los intentos fallidos se cuentan por correo y no se reinician al pedir
+    // un codigo nuevo. En una ventana de 60 minutos se admiten 3 codigos y 5 fallos en total; al
+    // agotar los fallos, la recuperacion de ese correo queda bloqueada 60 minutos.
+    private static final int MINUTOS_VENTANA_RECUPERACION = 60;
+    private static final int CODIGOS_MAXIMOS_POR_VENTANA = 3;
+    private static final int MINUTOS_BLOQUEO_RECUPERACION = 60;
     private static final SecureRandom ALEATORIO = new SecureRandom();
     // Solo se guarda el hash del codigo (como con las contrasenas). Vive en memoria del servidor:
     // un reinicio invalida los codigos pendientes, que es aceptable para un codigo de 15 minutos.
     private static final Map<String, SolicitudRecuperacion> RECUPERACIONES = new ConcurrentHashMap<>();
+    // Contador por correo que sobrevive a los codigos nuevos (tambien en memoria del servidor).
+    private static final Map<String, ControlRecuperacion> CONTROLES_RECUPERACION = new ConcurrentHashMap<>();
 
     private final CarreraDAO carreraDAO = new CarreraDAOImpl();
 
     private static final class SolicitudRecuperacion {
         private final String hashCodigo;
         private final LocalDateTime vence;
-        private int intentos;
 
         private SolicitudRecuperacion(String hashCodigo, LocalDateTime vence) {
             this.hashCodigo = hashCodigo;
             this.vence = vence;
         }
+    }
+
+    private static final class ControlRecuperacion {
+        private LocalDateTime inicioVentana;
+        private int codigosEnviados;
+        private int fallos;
+        private LocalDateTime bloqueadoHasta;
+
+        private ControlRecuperacion(LocalDateTime ahora) {
+            this.inicioVentana = ahora;
+        }
+
+        // Si la ventana ya paso (y no hay bloqueo vigente), los contadores empiezan de cero.
+        private void renovarSiCorresponde(LocalDateTime ahora) {
+            boolean bloqueado = bloqueadoHasta != null && ahora.isBefore(bloqueadoHasta);
+            if (!bloqueado && !ahora.isBefore(inicioVentana.plusMinutes(MINUTOS_VENTANA_RECUPERACION))) {
+                inicioVentana = ahora;
+                codigosEnviados = 0;
+                fallos = 0;
+                bloqueadoHasta = null;
+            }
+        }
+
+        private boolean estaBloqueado(LocalDateTime ahora) {
+            return bloqueadoHasta != null && ahora.isBefore(bloqueadoHasta);
+        }
+    }
+
+    private static ControlRecuperacion controlRecuperacion(String correo, LocalDateTime ahora) {
+        // Limpieza oportunista: se descartan los controles que ya no bloquean ni cuentan nada.
+        CONTROLES_RECUPERACION.entrySet().removeIf(e -> !e.getKey().equals(correo)
+                && !e.getValue().estaBloqueado(ahora)
+                && !ahora.isBefore(e.getValue().inicioVentana.plusMinutes(MINUTOS_VENTANA_RECUPERACION)));
+        return CONTROLES_RECUPERACION.computeIfAbsent(correo, k -> new ControlRecuperacion(ahora));
     }
 
     @Override
@@ -84,9 +125,21 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
             return;
         }
         String correo = usuario.getCorreoInstitucional().toLowerCase();
-        String codigo = String.format("%06d", ALEATORIO.nextInt(1_000_000));
-        RECUPERACIONES.put(correo, new SolicitudRecuperacion(
-                hashear(codigo), HoraPeru.ahora().plusMinutes(MINUTOS_VALIDEZ_CODIGO)));
+        LocalDateTime ahora = HoraPeru.ahora();
+        ControlRecuperacion control = controlRecuperacion(correo, ahora);
+        String codigo;
+        synchronized (control) {
+            control.renovarSiCorresponde(ahora);
+            // Bloqueado o con demasiados codigos pedidos: no se genera otro, y se responde igual que
+            // siempre para no revelar nada. Pedir codigos ya no sirve para conseguir intentos nuevos.
+            if (control.estaBloqueado(ahora) || control.codigosEnviados >= CODIGOS_MAXIMOS_POR_VENTANA) {
+                return;
+            }
+            control.codigosEnviados++;
+            codigo = String.format("%06d", ALEATORIO.nextInt(1_000_000));
+            RECUPERACIONES.put(correo, new SolicitudRecuperacion(
+                    hashear(codigo), ahora.plusMinutes(MINUTOS_VALIDEZ_CODIGO)));
+        }
         // El codigo solo llega al dueno del correo. Se envia en segundo plano: la respuesta no tarda
         // mas cuando la cuenta existe, asi que tampoco revela que correos estan registrados.
         ServicioCorreo servicioCorreo = ServicioCorreo.getInstance();
@@ -104,22 +157,37 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         validarTexto(correoInstitucional, "Debe indicar el correo institucional");
         validarTexto(codigo, "Debe indicar el código de recuperación");
         String clave = correoInstitucional.trim().toLowerCase();
+        LocalDateTime ahora = HoraPeru.ahora();
+        ControlRecuperacion control = controlRecuperacion(clave, ahora);
+        synchronized (control) {
+            control.renovarSiCorresponde(ahora);
+            if (control.estaBloqueado(ahora)) {
+                RECUPERACIONES.remove(clave);
+                throw new BLException("Se agotaron los intentos para recuperar esta cuenta. Espera "
+                        + MINUTOS_BLOQUEO_RECUPERACION + " minutos y solicita un código nuevo");
+            }
+        }
         SolicitudRecuperacion solicitud = RECUPERACIONES.get(clave);
         if (solicitud == null) {
             throw new BLException("No hay una solicitud de recuperación vigente para este correo; solicita un código nuevo");
         }
-        if (HoraPeru.ahora().isAfter(solicitud.vence)) {
+        if (ahora.isAfter(solicitud.vence)) {
             RECUPERACIONES.remove(clave);
             throw new BLException("El código venció (dura " + MINUTOS_VALIDEZ_CODIGO + " minutos); solicita uno nuevo");
         }
         if (!coincide(codigo.trim(), solicitud.hashCodigo)) {
-            solicitud.intentos++;
-            if (solicitud.intentos >= INTENTOS_MAXIMOS_CODIGO) {
-                RECUPERACIONES.remove(clave);
-                throw new BLException("Código incorrecto. Se agotaron los intentos; solicita un código nuevo");
+            synchronized (control) {
+                // Los fallos se suman por correo: un codigo nuevo ya no devuelve los 5 intentos.
+                control.fallos++;
+                if (control.fallos >= INTENTOS_MAXIMOS_CODIGO) {
+                    control.bloqueadoHasta = ahora.plusMinutes(MINUTOS_BLOQUEO_RECUPERACION);
+                    RECUPERACIONES.remove(clave);
+                    throw new BLException("Código incorrecto. Se agotaron los intentos; espera "
+                            + MINUTOS_BLOQUEO_RECUPERACION + " minutos y solicita un código nuevo");
+                }
+                throw new BLException("Código incorrecto. Te quedan " + (INTENTOS_MAXIMOS_CODIGO - control.fallos)
+                        + " intento(s)");
             }
-            throw new BLException("Código incorrecto. Te quedan " + (INTENTOS_MAXIMOS_CODIGO - solicitud.intentos)
-                    + " intento(s)");
         }
         validarContrasena(contrasenaNueva);
         UsuarioPUCP usuario = obtenerPorCorreo(clave);
@@ -132,6 +200,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
             throw new BLException("No se pudo guardar la nueva contraseña", e);
         }
         RECUPERACIONES.remove(clave); // el codigo es de un solo uso
+        CONTROLES_RECUPERACION.remove(clave); // recupero su cuenta: los contadores empiezan de cero
     }
 
     @Override
