@@ -1,17 +1,23 @@
 @page "/mensajes/{Id:int}"
 @inherits PaginaBase
-@implements IDisposable
+@implements IAsyncDisposable
 @inject IChatService ChatService
 @inject IRespuestaRapidaService RespuestaRapidaService
+@inject IAnuncioService AnuncioService
+@inject IPuntoEntregaService PuntoEntregaService
+@inject ITransaccionService TransaccionService
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
 @* RF-08 chat: GET/POST /chats/{id}/mensajes · RF-16 respuestas rápidas: POST /chats/{id}/respuestas-rapidas/{idRespuesta}
-   RF-09: el vendedor acepta o rechaza la solicitud (PUT /chats/{id}/aceptar | rechazar); cualquiera puede cerrarlo. *@
+   RF-09: el vendedor acepta o rechaza la solicitud (PUT /chats/{id}/aceptar | rechazar); cualquiera puede cerrarlo.
+   C03 "Gestionar": GET /chats/{id}/transaccion y POST /chats/{id}/cita. C10: aviso del chat cerrado por la transacción. *@
 
 <PageTitle>Chat · ReUse</PageTitle>
 
 <NavLink class="ru-volver d-md-none" href="mensajes"><i class="bi bi-arrow-left"></i> Volver a mensajes</NavLink>
 
-<Alertas Error="@Error" />
+<Alertas Error="@Error" Exito="@Exito" />
 
 <div class="ru-card ru-chat overflow-hidden">
     @* ---------- Lista lateral de conversaciones ---------- *@
@@ -70,8 +76,8 @@
                     @if (SoyVendedor)
                     {
                         <span class="flex-grow-1">@chat.NombreComprador solicitó contactarte. Acepta para poder conversar.</span>
-                        <button class="btn btn-sm btn-outline-danger" disabled="@Procesando" @onclick="Rechazar">Rechazar</button>
-                        <button class="btn btn-sm btn-primary" disabled="@Procesando" @onclick="Aceptar">Aceptar</button>
+                        <button class="btn btn-sm btn-outline-danger" disabled="@Procesando" @onclick="() => confirmarRechazo = true">Rechazar</button>
+                        <BotonAccion Texto="Aceptar" Clase="btn-sm btn-primary" Procesando="@Procesando" OnClick="Aceptar" />
                     }
                     else
                     {
@@ -79,8 +85,15 @@
                     }
                 </div>
             }
+            else if (chat.Estado == "CERRADO" && transaccion?.Estado == "COMPLETADA")
+            {
+                @* C10: el chat se cierra al completar la transacción *@
+                <div class="alert alert-secondary m-3 mb-0 small">
+                    <i class="bi bi-lock me-1"></i> La conversación se cerró porque la transacción se completó.
+                </div>
+            }
 
-            <div class="ru-chat-mensajes">
+            <div class="ru-chat-mensajes" @ref="contenedorMensajes">
                 @if (mensajes.Count == 0)
                 {
                     <div class="text-center small-muted my-auto">Aún no hay mensajes.</div>
@@ -96,30 +109,108 @@
             </div>
 
             <div class="border-top p-3">
-                <div class="d-flex gap-2 mb-2 overflow-auto pb-1">
-                    @foreach (RespuestaRapidaDTO r in respuestas)
-                    {
-                        <button class="ru-chip text-nowrap" title="Enviar esta respuesta rápida" disabled="@(!PuedeEscribir || Procesando)"
-                                @onclick="() => EnviarRespuestaRapida(r)">
-                            <i class="bi bi-lightning-charge"></i> @r.Texto
+                <div class="d-flex gap-2 mb-2 align-items-start">
+                    @* C03: menú "Gestionar" hecho con estado de Blazor (sin JavaScript de Bootstrap) *@
+                    <div class="position-relative">
+                        <button type="button" class="ru-chip text-nowrap" aria-expanded="@menuAbierto" @onclick="() => menuAbierto = !menuAbierto">
+                            <i class="bi bi-gear"></i> Gestionar <i class="bi bi-chevron-@(menuAbierto ? "down" : "up")"></i>
                         </button>
-                    }
-                    <NavLink class="ru-chip text-nowrap" href="respuestas-rapidas"><i class="bi bi-gear"></i> Gestionar</NavLink>
+                        @if (menuAbierto)
+                        {
+                            <div style="position:fixed;inset:0;z-index:1040" @onclick="() => menuAbierto = false"></div>
+                            <div class="dropdown-menu show shadow" style="position:absolute;bottom:100%;left:0;z-index:1050;min-width:17rem">
+                                @if (!SoyVendedor)
+                                {
+                                    <OpcionMenu Icono="bi-cash-coin" Texto="Hacer oferta" Razon="@RazonSinOferta" OnElegir="HacerOferta" />
+                                }
+                                <OpcionMenu Icono="bi-calendar-plus" Texto="Planear cita" Razon="@RazonSinCita" OnElegir="AbrirPlanearCita" />
+                                @* L12-02: reprogramar o cancelar la cita propuesta o confirmada *@
+                                <OpcionMenu Icono="bi-calendar2-week" Texto="Reprogramar cita" Razon="@RazonSinCambioCita" OnElegir="() => GestionarCita(true)" />
+                                <OpcionMenu Icono="bi-calendar-x" Texto="Cancelar solo la cita" Razon="@RazonSinCambioCita" OnElegir="() => GestionarCita(false)" />
+                                <OpcionMenu Icono="bi-receipt" Texto="Ver transacción" Razon="@(transaccion is null ? "Todavía no hay una transacción para este chat." : null)" OnElegir="VerTransaccion" />
+                                <div class="dropdown-divider"></div>
+                                <OpcionMenu Icono="bi-lightning-charge" Texto="Respuestas rápidas" OnElegir="@(() => Ir("respuestas-rapidas"))" />
+                            </div>
+                        }
+                    </div>
+                    <div class="ru-chat-rapidas d-flex gap-2 pb-1 flex-grow-1">
+                        @foreach (RespuestaRapidaDTO r in respuestas)
+                        {
+                            <button class="ru-chip text-nowrap" title="Enviar esta respuesta rápida" disabled="@(!PuedeEscribir || Procesando)"
+                                    @onclick="() => EnviarRespuestaRapida(r)">
+                                <i class="bi bi-lightning-charge"></i> @r.Texto
+                            </button>
+                        }
+                    </div>
                 </div>
                 <div class="input-group">
-                    <input class="form-control" placeholder="@(PuedeEscribir ? "Escribe un mensaje…" : "El chat no está activo")" maxlength="1000"
+                    <input class="form-control" placeholder="@(PuedeEscribir ? "Escribe un mensaje…" : "El chat no está activo")" maxlength="2000"
                            @bind="texto" @bind:event="oninput" @onkeydown="EnviarConEnter" disabled="@(!PuedeEscribir)" />
-                    <button class="btn btn-primary" @onclick="Enviar" disabled="@(!PuedeEscribir || Procesando || string.IsNullOrWhiteSpace(texto))">
-                        <i class="bi bi-send"></i>
-                    </button>
+                    <BotonAccion Texto="Enviar mensaje" SoloIcono="true" Icono="bi-send" Clase="btn-primary" Procesando="@Procesando"
+                                 Deshabilitado="@(!PuedeEscribir || string.IsNullOrWhiteSpace(texto))" OnClick="Enviar" />
                 </div>
             </div>
         }
     </div>
 </div>
 
-<ModalConfirmacion @bind-Visible="confirmarCierre" Titulo="Cerrar conversación" TextoConfirmar="Cerrar" ClaseBoton="btn-danger"
-                   Mensaje="Ninguno de los dos podrá enviar más mensajes en este chat." OnConfirmar="Cerrar" />
+<ModalConfirmacion @bind-Visible="confirmarCierre" Titulo="Cerrar conversación" TextoConfirmar="Sí, cerrar el chat" ClaseBoton="btn-danger"
+                   Mensaje="@($"¿Cerrar la conversación con {(chat is null ? "la otra parte" : ContraparteDe(chat))}? Ninguno de los dos podrá enviar más mensajes en este chat. Esta acción no se puede deshacer.")"
+                   OnConfirmar="Cerrar" />
+
+@* L12-03 *@
+<ModalConfirmacion @bind-Visible="confirmarRechazo" Titulo="Rechazar solicitud" TextoConfirmar="Sí, rechazar" ClaseBoton="btn-danger"
+                   Mensaje="@($"¿Rechazar la solicitud de contacto de {chat?.NombreComprador}? No podrán conversar sobre este anuncio.")"
+                   OnConfirmar="Rechazar" />
+
+@* L12-02: modales de reprogramar y cancelar la cita (mismo componente que el detalle de la transacción) *@
+<GestionCita @ref="gestionCita" MostrarBotones="false" IdUsuario="idUsuario" Contraparte="@(chat is null ? "La otra parte" : ContraparteDe(chat))"
+             OnCambiado="CitaCambiada" />
+
+@* C03: modal "Planear cita" (mismas reglas que ProgramarCita.razor) *@
+@if (mostrarCita)
+{
+    <div class="ru-modal-fondo" @onclick="() => mostrarCita = false">
+        <div class="ru-modal" @onclick:stopPropagation="true">
+            <div class="ru-modal-header">
+                <h2 class="h5 mb-0">Planear cita de entrega</h2>
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => mostrarCita = false"></button>
+            </div>
+            <div class="ru-modal-body">
+                @if (!string.IsNullOrEmpty(errorCita))
+                {
+                    <div class="alert alert-danger py-2 small" role="alert">@errorCita</div>
+                }
+                <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
+                <div class="mb-3">
+                    <label class="form-label requerido" for="cita-punto">Punto de entrega</label>
+                    <select id="cita-punto" class="form-select" @bind="idPunto">
+                        <option value="0">Selecciona…</option>
+                        @foreach (PuntoEntregaDTO p in puntos)
+                        {
+                            <option value="@p.IdPuntoEntrega">@p.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label requerido" for="cita-fecha">Fecha</label>
+                        <input id="cita-fecha" type="date" class="form-control" @bind="fechaCita" @bind:event="oninput" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label requerido" for="cita-hora">Hora</label>
+                        <input id="cita-hora" type="time" class="form-control" @bind="horaCita" @bind:event="oninput" />
+                    </div>
+                </div>
+                <p class="small-muted mt-3 mb-0">@ContraparteDe(chat!) recibirá un mensaje en este chat con el lugar, la fecha y la hora, y deberá confirmar la cita desde la transacción.</p>
+            </div>
+            <div class="ru-modal-footer">
+                <button type="button" class="btn btn-light" @onclick="() => mostrarCita = false">Cancelar</button>
+                <BotonAccion Texto="Proponer cita" Clase="btn-primary" Procesando="@Procesando" OnClick="PlanearCita" />
+            </div>
+        </div>
+    </div>
+}
 
 @code {
     [Parameter] public int Id { get; set; }
@@ -131,8 +222,41 @@
     private string texto = "";
     private bool cargando = true;
     private bool confirmarCierre;
+    private bool confirmarRechazo;
     private int idUsuario;
     private Timer? temporizador;
+
+    // Desplazamiento automático: al abrir el chat, al enviar y al recibir un mensaje, la vista baja al último.
+    private ElementReference contenedorMensajes;
+    private IJSObjectReference? moduloChat;
+    private string? ultimoMostrado;
+
+    // C03: menú "Gestionar"
+    private bool menuAbierto;
+    private TransaccionDTO? transaccion;
+    private AnuncioDTO? anuncio;
+    private bool mostrarCita;
+    private List<PuntoEntregaDTO> puntos = [];
+    private int idPunto;
+    private DateOnly fechaCita = DateOnly.FromDateTime(HoraPeru.Hoy().AddDays(2));
+    private TimeOnly horaCita = new(12, 30);
+    private string? errorCita;
+    private GestionCita? gestionCita;
+
+    // L12-02
+    private string? RazonSinCambioCita =>
+        transaccion is null || transaccion.IdCita == 0 ? "Todavía no hay una cita propuesta."
+        : transaccion.Estado is not ("EN_NEGOCIACION" or "CITA_CONFIRMADA") ? "La transacción ya terminó."
+        : !GestionCita.SePuedeCambiar(transaccion.EstadoCita, transaccion.FechaCita) ? "La cita no está propuesta ni confirmada, o su fecha ya pasó."
+        : null;
+
+    private string? RazonSinOferta => anuncio?.Estado == "DISPONIBLE" ? null : "El anuncio ya no recibe ofertas.";
+
+    private string? RazonSinCita =>
+        transaccion is null ? "Todavía no hay una transacción: primero el vendedor debe aceptar una oferta."
+        : transaccion.Estado != "EN_NEGOCIACION" ? "La transacción ya no está en negociación."
+        : chat?.Estado != "ACTIVO" ? "La conversación no está activa."
+        : null;
 
     private bool SoyVendedor => chat is not null && chat.IdVendedor == idUsuario;
     private bool PuedeEscribir => chat?.Estado == "ACTIVO";
@@ -158,6 +282,9 @@
         cargando = true;
         chat = null;
         mensajes = [];
+        transaccion = null;
+        anuncio = null;
+        menuAbierto = false;
         await Ejecutar(async () =>
         {
             CanalChatDTO? c = await ChatService.Obtener(Id);
@@ -167,8 +294,101 @@
             }
             chat = c;
             mensajes = await ChatService.ListarMensajes(Id);
+            transaccion = await ChatService.ObtenerTransaccion(Id);
+            anuncio = await AnuncioService.Obtener(c.IdAnuncio, idUsuario);
         });
         cargando = false;
+    }
+
+    private void Ir(string ruta)
+    {
+        menuAbierto = false;
+        Nav.NavigateTo(ruta);
+    }
+
+    private void HacerOferta()
+    {
+        if (chat is not null) Ir($"anuncios/{chat.IdAnuncio}/ofertar");
+    }
+
+    private void VerTransaccion()
+    {
+        if (transaccion is not null) Ir($"transacciones/{transaccion.IdTransaccion}");
+    }
+
+    private async Task AbrirPlanearCita()
+    {
+        menuAbierto = false;
+        errorCita = null;
+        if (puntos.Count == 0)
+        {
+            await Ejecutar(async () => puntos = (await PuntoEntregaService.Listar()).Where(p => p.Activo).ToList());
+        }
+        idPunto = puntos.FirstOrDefault()?.IdPuntoEntrega ?? 0;
+        fechaCita = DateOnly.FromDateTime(HoraPeru.Hoy().AddDays(2));
+        horaCita = new TimeOnly(12, 30);
+        mostrarCita = true;
+    }
+
+    private async Task GestionarCita(bool reprogramar)
+    {
+        menuAbierto = false;
+        if (transaccion is null || gestionCita is null) return;
+        int idTransaccion = transaccion.IdTransaccion;
+        CitaEntregaDTO? cita = null;
+        if (!await Ejecutar(async () => cita = await TransaccionService.ObtenerCita(idTransaccion)) || cita is null) return;
+        if (reprogramar)
+            await gestionCita.AbrirReprogramar(cita);
+        else
+            gestionCita.AbrirCancelar(cita);
+    }
+
+    private async Task CitaCambiada(string mensaje)
+    {
+        if (chat is null) return;
+        int idChat = chat.IdChat;
+        await Ejecutar(async () =>
+        {
+            mensajes = await ChatService.ListarMensajes(idChat);
+            transaccion = await ChatService.ObtenerTransaccion(idChat);
+        }, mensaje);
+    }
+
+    private async Task PlanearCita()
+    {
+        if (chat is null) return;
+        if (idPunto == 0)
+        {
+            errorCita = "Elige el punto de entrega.";
+            return;
+        }
+        if (fechaCita.ToDateTime(horaCita) <= HoraPeru.Ahora())
+        {
+            errorCita = "La cita debe ser en una fecha y hora futuras.";
+            return;
+        }
+        CitaEntregaDTO dto = new()
+        {
+            IdPuntoEntrega = idPunto,
+            // CitaEntregaBL valida que sea una fecha futura y un punto activo
+            FechaHora = Formato.AIso(fechaCita.ToDateTime(horaCita))
+        };
+        int idChat = chat.IdChat;
+        // F-02: las lecturas posteriores también van dentro de Ejecutar (si fallan, no se cae el circuito).
+        if (await Ejecutar(async () =>
+            {
+                await ChatService.PlanearCita(idChat, idUsuario, dto);
+                mensajes = await ChatService.ListarMensajes(idChat);
+                transaccion = await ChatService.ObtenerTransaccion(idChat);
+            }, "Propusiste la cita. La otra parte debe confirmarla desde la transacción."))
+        {
+            mostrarCita = false;
+        }
+        else
+        {
+            errorCita = Error;
+            Error = null;
+        }
     }
 
     private async Task Refrescar()
@@ -178,12 +398,20 @@
         {
             mensajes = await ChatService.ListarMensajes(chat.IdChat);
             CanalChatDTO? actualizado = await ChatService.Obtener(chat.IdChat);
-            if (actualizado is not null) chat = actualizado;
+            if (actualizado is not null)
+            {
+                // C10: si el chat cambió de estado (p. ej. se cerró), se relee su transacción para el aviso.
+                if (actualizado.Estado != chat.Estado)
+                {
+                    transaccion = await ChatService.ObtenerTransaccion(chat.IdChat);
+                }
+                chat = actualizado;
+            }
             StateHasChanged();
         }
-        catch (ServicioException)
+        catch (Exception)
         {
-            // Si falla una consulta periódica no se interrumpe el chat; se intenta en la siguiente.
+            // F-02: si falla una consulta periódica (por cualquier motivo) no se interrumpe el chat; se intenta en la siguiente.
         }
     }
 
@@ -191,11 +419,13 @@
     {
         if (chat is null || string.IsNullOrWhiteSpace(texto)) return;
         string contenido = texto.Trim();
-        if (await Ejecutar(() => ChatService.Enviar(chat.IdChat, idUsuario, contenido)))
+        int idChat = chat.IdChat;
+        await Ejecutar(async () =>
         {
+            await ChatService.Enviar(idChat, idUsuario, contenido);
             texto = "";
-            mensajes = await ChatService.ListarMensajes(chat.IdChat);
-        }
+            mensajes = await ChatService.ListarMensajes(idChat);
+        });
     }
 
     private async Task EnviarConEnter(KeyboardEventArgs e)
@@ -206,10 +436,12 @@
     private async Task EnviarRespuestaRapida(RespuestaRapidaDTO respuesta)
     {
         if (chat is null) return;
-        if (await Ejecutar(() => ChatService.EnviarRespuestaRapida(chat.IdChat, idUsuario, respuesta.IdRespuesta)))
+        int idChat = chat.IdChat;
+        await Ejecutar(async () =>
         {
-            mensajes = await ChatService.ListarMensajes(chat.IdChat);
-        }
+            await ChatService.EnviarRespuestaRapida(idChat, idUsuario, respuesta.IdRespuesta);
+            mensajes = await ChatService.ListarMensajes(idChat);
+        });
     }
 
     private async Task Aceptar() => await CambiarEstado(() => ChatService.Aceptar(Id));
@@ -220,13 +452,48 @@
 
     private async Task CambiarEstado(Func<Task<CanalChatDTO>> accion)
     {
-        CanalChatDTO? actualizado = null;
-        if (await Ejecutar(async () => actualizado = await accion()) && actualizado is not null)
+        await Ejecutar(async () =>
         {
+            CanalChatDTO actualizado = await accion();
             chat = actualizado;
             chats = await ChatService.ListarPorUsuario(idUsuario);
+        });
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Solo cuando cambia el chat o llega un mensaje nuevo; el refresco cada 5 s sin novedades no mueve la vista.
+        string? actual = chat is null ? null
+            : $"{chat.IdChat}:{mensajes.Count}:{(mensajes.Count > 0 ? mensajes[^1].IdMensaje : 0)}";
+        if (actual is null || actual == ultimoMostrado)
+        {
+            return;
+        }
+        ultimoMostrado = actual;
+        try
+        {
+            moduloChat ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/chat.js");
+            await moduloChat.InvokeVoidAsync("bajarAlFinal", contenedorMensajes);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            // Si el navegador no responde, el chat sigue funcionando; solo no se desplaza solo.
         }
     }
 
-    public void Dispose() => temporizador?.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        temporizador?.Dispose();
+        if (moduloChat is not null)
+        {
+            try
+            {
+                await moduloChat.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // El circuito ya se cerró.
+            }
+        }
+    }
 }

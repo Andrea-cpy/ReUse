@@ -14,9 +14,9 @@ public class AnuncioService : IAnuncioService
 
     public Task<List<AnuncioDTO>> Buscar(FiltroAnuncios filtro) => HttpUtils.DoGet<List<AnuncioDTO>>(filtro.AUrl(BaseUrl));
 
-    public Task<List<AnuncioDTO>> ListarPorVendedor(int idVendedor) => HttpUtils.DoGet<List<AnuncioDTO>>($"{BaseUrl}?vendedor={idVendedor}");
+    public Task<List<AnuncioDTO>> ListarPorVendedor(int idVendedor, int idUsuario) => HttpUtils.DoGet<List<AnuncioDTO>>($"{BaseUrl}?vendedor={idVendedor}&usuario={idUsuario}");
 
-    public Task<AnuncioDTO?> Obtener(int id) => HttpUtils.DoGetOpcional<AnuncioDTO>($"{BaseUrl}/{id}");
+    public Task<AnuncioDTO?> Obtener(int id, int idUsuario) => HttpUtils.DoGetOpcional<AnuncioDTO>($"{BaseUrl}/{id}?usuario={idUsuario}");
 
     public Task<AnuncioDTO> Publicar(AnuncioDTO anuncio) => HttpUtils.DoPost<AnuncioDTO, AnuncioDTO>(BaseUrl, anuncio);
 

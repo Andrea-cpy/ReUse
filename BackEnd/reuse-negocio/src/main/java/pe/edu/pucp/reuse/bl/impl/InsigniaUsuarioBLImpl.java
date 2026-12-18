@@ -96,7 +96,7 @@ public class InsigniaUsuarioBLImpl extends BaseBLImpl implements InsigniaUsuario
         try {
             return insigniaUsuarioDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las insignias otorgadas", e);
+            throw new BLException("No se pudieron listar las insignias otorgadas", e);
         }
     }
 
@@ -105,7 +105,7 @@ public class InsigniaUsuarioBLImpl extends BaseBLImpl implements InsigniaUsuario
         try {
             return insigniaUsuarioDAO.listarPorUsuario(idUsuario);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las insignias del usuario", e);
+            throw new BLException("No se pudieron listar las insignias del usuario", e);
         }
     }
 
@@ -152,7 +152,7 @@ public class InsigniaUsuarioBLImpl extends BaseBLImpl implements InsigniaUsuario
                 }
             }
         } catch (SQLException e) {
-            throw new BLException("No se pudo cargar las insignias y sus reglas", e);
+            throw new BLException("No se pudieron cargar las insignias y sus reglas", e);
         }
         MetricasUsuario metricas = new MetricasUsuario(idUsuario, usuarioDAO).precargar(metricasNecesarias);
         for (Insignia insignia : candidatas.values()) {
@@ -174,7 +174,7 @@ public class InsigniaUsuarioBLImpl extends BaseBLImpl implements InsigniaUsuario
             evaluarInsignias(idUsuario);
         } catch (BLException | RuntimeException e) {
             Logger.getLogger(InsigniaUsuarioBLImpl.class.getName())
-                    .log(Level.WARNING, "No se pudo evaluar las insignias del usuario " + idUsuario, e);
+                    .log(Level.WARNING, "No se pudieron evaluar las insignias del usuario " + idUsuario, e);
         }
     }
 
@@ -194,7 +194,7 @@ public class InsigniaUsuarioBLImpl extends BaseBLImpl implements InsigniaUsuario
                 return false;
             }
         } catch (SQLException e) {
-            throw new BLException("No se pudo verificar las insignias del usuario", e);
+            throw new BLException("No se pudieron verificar las insignias del usuario", e);
         }
         insert(new InsigniaUsuario(usuario, insignia));
         return true;
@@ -211,14 +211,14 @@ public class InsigniaUsuarioBLImpl extends BaseBLImpl implements InsigniaUsuario
             throw new BLException("No se pudo verificar la insignia", e);
         }
         if (insignia == null || !insignia.isActivo()) {
-            throw new BLException("La insignia " + referencia.getIdInsignia() + " no existe o fue retirada");
+            throw new BLException("La insignia elegida no existe o fue retirada");
         }
         return insignia;
     }
 
     private void validarExiste(int idInsigniaUsuario) throws BLException {
         if (findById(idInsigniaUsuario) == null) {
-            throw new BLException("El otorgamiento no existe o ya no esta disponible");
+            throw new BLException("El otorgamiento no existe o ya no está disponible");
         }
     }
 }

@@ -14,4 +14,7 @@ public interface OfertaDAO extends DAO<Oferta> {
     int rechazarPendientes(int idAnuncio, int idOfertaAceptada) throws SQLException;
 
     ArrayList<Oferta> listarPorAnuncio(int idAnuncio) throws SQLException;
+
+    // C01: ofertas recibidas por los anuncios del vendedor.
+    ArrayList<Oferta> listarPorVendedor(int idVendedor) throws SQLException;
 }

@@ -181,10 +181,29 @@ public class MaterialAcademicoDAOImpl extends RegistroDAOImpl<MaterialAcademico>
     }
 
     @Override
+    public MaterialAcademico obtenerPorTitulo(String titulo, int idCategoria) throws SQLException {
+        if (titulo == null) {
+            throw new IllegalArgumentException("El titulo no puede ser nulo");
+        }
+        String sql = "{call buscar_material_academico_por_titulo(?, ?)}";
+        Connection conn = abrirConexion();
+        try (CallableStatement cmd = conn.prepareCall(sql)) {
+            cmd.setString("p_titulo", titulo);
+            cmd.setInt("p_id_categoria", idCategoria);
+            try (ResultSet rs = cmd.executeQuery()) {
+                return rs.next() ? mapear(rs, new MaterialAcademico()) : null;
+            }
+        } finally {
+            cerrarConexion(conn);
+        }
+    }
+
+    @Override
     protected MaterialAcademico mapear(ResultSet rs, MaterialAcademico material) throws SQLException {
         super.mapear(rs, material);
         material.setIdMaterial(rs.getInt("id_material"));
         material.setTitulo(rs.getString("titulo"));
+        material.setCantidadAnuncios(rs.getInt("cantidad_anuncios"));
         CategoriaMaterial categoria = new CategoriaMaterial();
         categoria.setIdCategoria(rs.getInt("id_categoria"));
         categoria.setNombre(rs.getString("categoria_nombre"));

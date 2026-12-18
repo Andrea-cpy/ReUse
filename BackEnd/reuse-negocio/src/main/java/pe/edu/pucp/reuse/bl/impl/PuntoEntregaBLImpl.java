@@ -29,6 +29,7 @@ public class PuntoEntregaBLImpl extends BaseBLImpl implements PuntoEntregaBL {
     public int update(PuntoEntrega punto) throws BLException {
         validarDatos(punto);
         validarExiste(punto.getIdPuntoEntrega());
+        validarSinTransaccionesActivas(punto.getIdPuntoEntrega());
         validarNombreUnico(punto);
         try {
             return puntoDAO.update(punto);
@@ -40,10 +41,8 @@ public class PuntoEntregaBLImpl extends BaseBLImpl implements PuntoEntregaBL {
     @Override
     public int delete(int idPuntoEntrega) throws BLException {
         validarExiste(idPuntoEntrega);
+        validarSinTransaccionesActivas(idPuntoEntrega);
         try {
-            if (puntoDAO.contarCitasPendientes(idPuntoEntrega) > 0) {
-                throw new BLException("No se puede eliminar un punto de entrega con citas PROPUESTA o CONFIRMADA");
-            }
             return puntoDAO.delete(idPuntoEntrega);
         } catch (SQLException e) {
             throw new BLException("No se pudo eliminar el punto de entrega", e);
@@ -64,7 +63,7 @@ public class PuntoEntregaBLImpl extends BaseBLImpl implements PuntoEntregaBL {
         try {
             return puntoDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los puntos de entrega", e);
+            throw new BLException("No se pudieron listar los puntos de entrega", e);
         }
     }
 
@@ -74,14 +73,28 @@ public class PuntoEntregaBLImpl extends BaseBLImpl implements PuntoEntregaBL {
         }
         validarTexto(punto.getNombre(), "El nombre del punto de entrega es obligatorio");
         validarLongitudMaxima(punto.getNombre(), 120, "El nombre del punto de entrega");
-        validarTexto(punto.getUbicacion(), "La ubicacion del punto de entrega es obligatoria");
-        validarLongitudMaxima(punto.getUbicacion(), 250, "La ubicacion del punto de entrega");
+        validarTexto(punto.getUbicacion(), "La ubicación del punto de entrega es obligatoria");
+        validarLongitudMaxima(punto.getUbicacion(), 250, "La ubicación del punto de entrega");
         validarLongitudMaxima(punto.getReferencia(), 250, "La referencia del punto de entrega");
     }
 
     private void validarExiste(int idPuntoEntrega) throws BLException {
         if (findById(idPuntoEntrega) == null) {
-            throw new BLException("El punto de entrega no existe o ya no esta disponible");
+            throw new BLException("El punto de entrega no existe o ya no está disponible");
+        }
+    }
+
+    // C17: con una cita PROPUESTA o CONFIRMADA de una transaccion EN_NEGOCIACION o CITA_CONFIRMADA
+    // el punto no se edita ni se desactiva.
+    private void validarSinTransaccionesActivas(int idPuntoEntrega) throws BLException {
+        int total;
+        try {
+            total = puntoDAO.contarTransaccionesActivas(idPuntoEntrega);
+        } catch (SQLException e) {
+            throw new BLException("No se pudieron verificar las transacciones del punto de entrega", e);
+        }
+        if (total > 0) {
+            throw new BLException("No se puede editar este punto de entrega porque tiene transacciones activas.");
         }
     }
 

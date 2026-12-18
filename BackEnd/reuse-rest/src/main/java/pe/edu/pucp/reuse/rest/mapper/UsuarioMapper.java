@@ -29,6 +29,8 @@ public final class UsuarioMapper {
         }
         dto.setVerificado(usuario.isVerificado());
         dto.setEstadoCuenta(usuario.getEstadoCuenta() == null ? null : usuario.getEstadoCuenta().name());
+        dto.setMotivoSuspension(usuario.getMotivoSuspension());
+        dto.setFechaSuspension(Fechas.aTexto(usuario.getFechaSuspension()));
         dto.setReputacionVendedor(usuario.getReputacionVendedor());
         dto.setReputacionComprador(usuario.getReputacionComprador());
         dto.setContadorReportes(usuario.getContadorReportes());

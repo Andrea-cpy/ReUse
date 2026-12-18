@@ -30,8 +30,8 @@
                         <i class="bi bi-lightning-charge text-warning fs-5"></i>
                         @if (editando == r.IdRespuesta)
                         {
-                            <input class="form-control form-control-sm" maxlength="200" @bind="textoEdicion" />
-                            <button class="btn btn-primary btn-sm" disabled="@Procesando" @onclick="() => GuardarEdicion(r)">Guardar</button>
+                            <input class="form-control form-control-sm" maxlength="500" @bind="textoEdicion" />
+                            <BotonAccion Texto="Guardar" Clase="btn-primary btn-sm" Procesando="@Procesando" OnClick="() => GuardarEdicion(r)" />
                             <button class="btn btn-light btn-sm" @onclick="() => editando = 0">Cancelar</button>
                         }
                         else
@@ -49,12 +49,11 @@
         <div class="ru-card ru-card-body">
             <h2 class="h3 mb-3">Nueva respuesta rápida</h2>
             <label class="form-label requerido" for="nuevaRespuesta">Texto de la respuesta</label>
-            <textarea id="nuevaRespuesta" class="form-control mb-2" rows="3" maxlength="200" placeholder="Ej. ¿Te parece si nos vemos en el Tinkuy?"
+            <textarea id="nuevaRespuesta" class="form-control mb-2" rows="3" maxlength="500" placeholder="Ej. ¿Te parece si nos vemos en el Tinkuy?"
                       @bind="textoNuevo" @bind:event="oninput"></textarea>
-            <div class="form-text mb-3">@textoNuevo.Length / 200 caracteres.</div>
-            <button class="btn btn-primary w-100" disabled="@(Procesando || string.IsNullOrWhiteSpace(textoNuevo))" @onclick="Agregar">
-                <i class="bi bi-plus-lg me-1"></i> Agregar
-            </button>
+            <div class="form-text mb-3">@textoNuevo.Length / 500 caracteres.</div>
+            <BotonAccion Texto="Agregar" Icono="bi-plus-lg" Clase="btn-primary w-100" Procesando="@Procesando"
+                         Deshabilitado="@string.IsNullOrWhiteSpace(textoNuevo)" OnClick="Agregar" />
             @if (string.IsNullOrWhiteSpace(textoNuevo))
             {
                 <div class="ru-faltantes"><i class="bi bi-info-circle me-1"></i>Para continuar: escribe el texto de la respuesta</div>
@@ -63,8 +62,8 @@
     </div>
 </div>
 
-<ModalConfirmacion @bind-Visible="mostrarEliminar" Titulo="Eliminar respuesta" TextoConfirmar="Eliminar" ClaseBoton="btn-danger"
-                   Mensaje="@($"¿Eliminar «{aEliminar?.Texto}»?")" OnConfirmar="Eliminar" />
+<ModalConfirmacion @bind-Visible="mostrarEliminar" Titulo="Eliminar respuesta" TextoConfirmar="Sí, eliminar" ClaseBoton="btn-danger"
+                   Mensaje="@($"¿Eliminar la respuesta rápida «{aEliminar?.Texto}»? Esta acción no se puede deshacer.")" OnConfirmar="Eliminar" />
 
 @code {
     private List<RespuestaRapidaDTO> respuestas = [];

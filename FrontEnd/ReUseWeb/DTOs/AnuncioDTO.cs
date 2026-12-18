@@ -17,4 +17,6 @@ public class AnuncioDTO
     public int IdCategoria { get; set; }
     public string? NombreCategoria { get; set; }
     public List<string> Imagenes { get; set; } = [];
+    /// <summary>L12-06: tiene reportes sin resolver ("Reportado · en revisión").</summary>
+    public bool EnRevision { get; set; }
 }

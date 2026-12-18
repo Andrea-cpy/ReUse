@@ -1,0 +1,35 @@
+@* Casillas de carreras agrupadas por facultad. Lo usan los formularios de material académico (C02).
+   Seleccionadas: ids de las carreras marcadas; la lista se modifica en el mismo objeto. *@
+
+<div class="border rounded p-2" style="max-height:@AltoMaximo;overflow-y:auto">
+    @foreach (IGrouping<string, CarreraDTO> grupo in Carreras.GroupBy(c => c.NombreFacultad ?? "").OrderBy(g => g.Key))
+    {
+        <div class="small fw-semibold mt-2 mb-1">@grupo.Key</div>
+        @foreach (CarreraDTO c in grupo.OrderBy(c => c.Nombre))
+        {
+            string idCasilla = $"{Prefijo}-car-{c.IdCarrera}";
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="@idCasilla"
+                       checked="@Seleccionadas.Contains(c.IdCarrera)" @onchange="e => Cambiar(c.IdCarrera, e)" />
+                <label class="form-check-label" for="@idCasilla">@c.Nombre</label>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>Todas las carreras disponibles (GET /carreras).</summary>
+    [Parameter, EditorRequired] public List<CarreraDTO> Carreras { get; set; } = [];
+    [Parameter, EditorRequired] public HashSet<int> Seleccionadas { get; set; } = [];
+    [Parameter] public EventCallback OnCambio { get; set; }
+    /// <summary>Prefijo de los id de las casillas, para no repetirlos si hay dos selectores en la página.</summary>
+    [Parameter] public string Prefijo { get; set; } = "sel";
+    [Parameter] public string AltoMaximo { get; set; } = "22rem";
+
+    private async Task Cambiar(int idCarrera, ChangeEventArgs e)
+    {
+        if (e.Value is true) Seleccionadas.Add(idCarrera);
+        else Seleccionadas.Remove(idCarrera);
+        await OnCambio.InvokeAsync();
+    }
+}

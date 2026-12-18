@@ -40,13 +40,17 @@ public class OfertasResource {
         ofertaBL = new OfertaBLImpl();
     }
 
-    /** Ofertas hechas por el comprador (?comprador=ID). */
+    /** Ofertas hechas por el comprador (?comprador=ID) o recibidas por el vendedor (?vendedor=ID, C01). */
     @GET
-    public Response listarPorComprador(@QueryParam("comprador") int idComprador) throws BLException {
-        if (idComprador <= 0) {
-            return Respuestas.solicitudInvalida("Debe indicar el comprador (?comprador=ID)");
+    public Response listar(@QueryParam("comprador") int idComprador, @QueryParam("vendedor") int idVendedor)
+            throws BLException {
+        if (idComprador > 0) {
+            return Response.ok(OfertaMapper.toDTOs(ofertaBL.listarPorComprador(idComprador))).build();
         }
-        return Response.ok(OfertaMapper.toDTOs(ofertaBL.listarPorComprador(idComprador))).build();
+        if (idVendedor > 0) {
+            return Response.ok(OfertaMapper.toDTOs(ofertaBL.listarPorVendedor(idVendedor))).build();
+        }
+        return Respuestas.solicitudInvalida("Debe indicar el comprador o el vendedor");
     }
 
     @POST

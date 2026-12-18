@@ -18,4 +18,7 @@ public interface CanalChatBL extends RegistroBL<CanalChat> {
 
     /** Chats donde el usuario es el comprador o el vendedor del anuncio. */
     ArrayList<CanalChat> listarPorUsuario(int idUsuario) throws BLException;
+
+    /** C06: chat mas reciente (en cualquier estado) de un comprador sobre un anuncio; null si no hay. */
+    CanalChat buscarUltimo(int idAnuncio, int idComprador) throws BLException;
 }

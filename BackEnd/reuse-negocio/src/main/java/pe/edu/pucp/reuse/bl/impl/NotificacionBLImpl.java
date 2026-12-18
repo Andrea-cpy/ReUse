@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 
 import pe.edu.pucp.reuse.bl.BLException;
+import pe.edu.pucp.reuse.modelo.HoraPeru;
 import pe.edu.pucp.reuse.bl.NotificacionBL;
 import pe.edu.pucp.reuse.dao.CitaEntregaDAO;
 import pe.edu.pucp.reuse.dao.NotificacionDAO;
@@ -36,7 +37,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
                 try {
                     notificacionDAO.update(notificacion);
                 } catch (SQLException e) {
-                    throw new BLException("No se pudo marcar las notificaciones como leidas", e);
+                    throw new BLException("No se pudieron marcar las notificaciones como leídas", e);
                 }
                 cambiadas++;
             }
@@ -55,7 +56,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
         if (horas <= 0 || horas > HORAS_MAXIMAS_RECORDATORIO) {
             throw new BLException("La ventana del recordatorio debe estar entre 1 y " + HORAS_MAXIMAS_RECORDATORIO + " horas");
         }
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = HoraPeru.ahora();
         LocalDateTime limite = ahora.plusHours(horas);
 
         ArrayList<Transaccion> transacciones = new TransaccionBLImpl().listarPorUsuario(idUsuario);
@@ -73,7 +74,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
             try {
                 cita = citaDAO.obtenerPorTransaccion(transaccion.getIdTransaccion()); // trae el punto de entrega
             } catch (SQLException e) {
-                throw new BLException("No se pudo recuperar la cita de la transaccion " + transaccion.getIdTransaccion(), e);
+                throw new BLException("No se pudo recuperar la cita de la transacción " + transaccion.getIdTransaccion(), e);
             }
             if (cita == null) {
                 continue;
@@ -81,7 +82,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
             cita.setTransaccion(transaccion);
             proximas.add(cita);
 
-            String marca = "transaccion #" + transaccion.getIdTransaccion();
+            String marca = "transacción #" + transaccion.getIdTransaccion();
             boolean yaAvisado = existentes.stream().anyMatch(n -> n.isActivo()
                     && n.getTipo() == TipoNotificacion.RECORDATORIO_CITA
                     && n.getMensaje() != null && n.getMensaje().contains(marca));
@@ -105,7 +106,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
         try {
             return notificacionDAO.insert(notificacion);
         } catch (SQLException e) {
-            throw new BLException("No se pudo registrar la notificacion", e);
+            throw new BLException("No se pudo registrar la notificación", e);
         }
     }
 
@@ -114,12 +115,12 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
         validarDatos(notificacion);
         buscarNotificacion(notificacion.getIdNotificacion());
         if (notificacion.getEstado() == null) {
-            throw new BLException("El estado de la notificacion es obligatorio");
+            throw new BLException("El estado de la notificación es obligatorio");
         }
         try {
             return notificacionDAO.update(notificacion);
         } catch (SQLException e) {
-            throw new BLException("No se pudo actualizar la notificacion", e);
+            throw new BLException("No se pudo actualizar la notificación", e);
         }
     }
 
@@ -129,7 +130,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
         try {
             return notificacionDAO.delete(idNotificacion);
         } catch (SQLException e) {
-            throw new BLException("No se pudo eliminar la notificacion", e);
+            throw new BLException("No se pudo eliminar la notificación", e);
         }
     }
 
@@ -138,7 +139,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
         try {
             return notificacionDAO.findById(idNotificacion);
         } catch (SQLException e) {
-            throw new BLException("No se pudo recuperar la notificacion", e);
+            throw new BLException("No se pudo recuperar la notificación", e);
         }
     }
 
@@ -147,7 +148,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
         try {
             return notificacionDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las notificaciones", e);
+            throw new BLException("No se pudieron listar las notificaciones", e);
         }
     }
 
@@ -156,7 +157,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
         try {
             return notificacionDAO.listarPorDestinatario(idDestinatario);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las notificaciones del usuario", e);
+            throw new BLException("No se pudieron listar las notificaciones del usuario", e);
         }
     }
 
@@ -170,18 +171,18 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
         try {
             notificacionDAO.update(notificacion);
         } catch (SQLException e) {
-            throw new BLException("No se pudo marcar la notificacion como leida", e);
+            throw new BLException("No se pudo marcar la notificación como leída", e);
         }
     }
 
     private void validarDatos(Notificacion notificacion) throws BLException {
         if (notificacion == null) {
-            throw new BLException("La notificacion no puede ser nula");
+            throw new BLException("La notificación no puede ser nula");
         }
-        validarTexto(notificacion.getMensaje(), "El mensaje de la notificacion es obligatorio");
-        validarLongitudMaxima(notificacion.getMensaje(), 500, "El mensaje de la notificacion");
+        validarTexto(notificacion.getMensaje(), "El mensaje de la notificación es obligatorio");
+        validarLongitudMaxima(notificacion.getMensaje(), 500, "El mensaje de la notificación");
         if (notificacion.getTipo() == null) {
-            throw new BLException("El tipo de notificacion es obligatorio");
+            throw new BLException("El tipo de notificación es obligatorio");
         }
         buscarUsuario(notificacion.getDestinatario(), "destinatario");
     }
@@ -189,7 +190,7 @@ public class NotificacionBLImpl extends BaseBLImpl implements NotificacionBL {
     private Notificacion buscarNotificacion(int idNotificacion) throws BLException {
         Notificacion notificacion = findById(idNotificacion);
         if (notificacion == null || !notificacion.isActivo()) {
-            throw new BLException("La notificacion no existe o ya no esta disponible");
+            throw new BLException("La notificación no existe o ya no está disponible");
         }
         return notificacion;
     }

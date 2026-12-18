@@ -62,7 +62,7 @@ else
 
     <Alertas Error="@Error" />
 
-    <EditForm Model="modelo" OnValidSubmit="Registrar" FormName="registro">
+    <EditForm Model="modelo" OnValidSubmit="Registrar" FormName="registro" novalidate>
         <DataAnnotationsValidator />
         <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
         <div class="row g-3">

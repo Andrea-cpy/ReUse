@@ -4,8 +4,9 @@
 @inject IDenunciaService DenunciaService
 @inject NavigationManager Nav
 
-@* RF-04 / RF-14: denunciar un anuncio → POST /denuncias/anuncios. Si estaba DISPONIBLE pasa a OBSERVADO
-   (sale del catálogo) hasta que un administrador lo revise. *@
+@* RF-04 / RF-14: denunciar un anuncio → POST /denuncias/anuncios. L12-06: por contenido prohibido, si estaba
+   DISPONIBLE pasa a OBSERVADO (sale del catálogo); con los demás motivos sigue visible con la etiqueta
+   «Reportado · en revisión» hasta que un administrador lo revise (la regla está en ReporteAnuncioBLImpl). *@
 
 <PageTitle>Reportar anuncio · ReUse</PageTitle>
 
@@ -25,7 +26,7 @@ else
 {
     <div class="row g-4">
         <div class="col-lg-8">
-            <EditForm Model="modelo" OnValidSubmit="Enviar" FormName="reporteAnuncio">
+            <EditForm Model="modelo" OnValidSubmit="() => confirmarEnvio = true" FormName="reporteAnuncio" novalidate>
                 <DataAnnotationsValidator />
                 <div class="ru-card ru-card-body">
                     <h2 class="h3 mb-1 requerido">¿Cuál es el problema?</h2>
@@ -42,8 +43,9 @@ else
                         </div>
                     </InputRadioGroup>
                     <label class="form-label fw-semibold requerido" for="descripcion">Describe lo ocurrido</label>
-                    <AreaTexto id="descripcion" class="form-control" rows="4" maxlength="1000" @bind-Value="modelo.Descripcion"
+                    <AreaTexto id="descripcion" class="form-control" rows="4" maxlength="500" @bind-Value="modelo.Descripcion"
                                placeholder="Brinda detalles que ayuden al equipo de moderación." />
+                    <div class="form-text">@modelo.Descripcion.Trim().Length / 500 caracteres (mínimo 10).</div>
                     <ValidationMessage For="() => modelo.Descripcion" />
                     <div class="mb-4"></div>
                     <div class="d-flex justify-content-end gap-2">
@@ -62,22 +64,34 @@ else
                 </div>
             </div>
             <div class="alert alert-light border small mt-3">
-                <i class="bi bi-eye-slash me-1"></i> Mientras se revisa, el anuncio queda OBSERVADO y no aparece en el catálogo.
+                <i class="bi @(OcultaDeInmediato ? "bi-eye-slash" : "bi-flag") me-1"></i> @QuePasa
             </div>
         </div>
     </div>
 }
 
-<ModalConfirmacion @bind-Visible="enviado" Titulo="Reporte enviado" TextoConfirmar="Ver mis reportes"
-                   Mensaje="Gracias. El anuncio quedó en observación; un administrador lo revisará y te notificaremos el resultado."
+@* L12-03: confirmación antes de enviar el reporte *@
+<ModalConfirmacion @bind-Visible="confirmarEnvio" Titulo="Reportar anuncio" TextoConfirmar="Sí, reportar" ClaseBoton="btn-danger"
+                   Mensaje="@($"¿Seguro que quieres reportar el anuncio «{anuncio?.Titulo}»? El equipo de moderación lo revisará y podría archivarlo. No podrás retirar el reporte.")"
+                   OnConfirmar="Enviar" />
+
+<ModalConfirmacion @bind-Visible="enviado" Titulo="Reporte enviado" TextoConfirmar="Ver mis reportes" MostrarCancelar="false"
+                   Mensaje="@($"Gracias. {QuePasa} Te avisaremos el resultado.")"
                    OnConfirmar="@(() => Nav.NavigateTo("mis-reportes"))" />
 
 @code {
     [Parameter] public int Id { get; set; }
 
     private AnuncioDTO? anuncio;
+
+    // L12-06: solo informa al usuario; la regla vive en la capa de negocio (ReporteAnuncioBLImpl.ocultaDeInmediato).
+    private bool OcultaDeInmediato => modelo.Motivo == "CONTENIDO_PROHIBIDO";
+    private string QuePasa => OcultaDeInmediato
+        ? "Por contenido prohibido, el anuncio se oculta del catálogo mientras un administrador lo revisa."
+        : "El anuncio seguirá visible con la etiqueta «Reportado · en revisión» hasta que un administrador lo revise; si confirma el reporte, se ocultará para todos.";
     private readonly ReporteModelo modelo = new();
     private bool enviado;
+    private bool confirmarEnvio;
     private bool cargando = true;
 
     // Valores de MotivoReporteAnuncio
@@ -93,8 +107,8 @@ else
     {
         await Ejecutar(async () =>
         {
-            anuncio = await AnuncioService.Obtener(Id);
-            if (anuncio is null) throw new ServicioException("No existe el anuncio.");
+            anuncio = await AnuncioService.Obtener(Id, await IdUsuarioAsync());
+            if (anuncio is null) throw new ServicioException("Este anuncio ya no está disponible.");
         });
         cargando = false;
     }
@@ -117,6 +131,7 @@ else
         public string Motivo { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Describe lo ocurrido.")]
+        [System.ComponentModel.DataAnnotations.StringLength(500, MinimumLength = 10, ErrorMessage = "La descripción debe tener entre 10 y 500 caracteres.")]
         public string Descripcion { get; set; } = "";
     }
 }

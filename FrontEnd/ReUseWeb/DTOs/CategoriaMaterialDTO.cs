@@ -7,4 +7,6 @@ public class CategoriaMaterialDTO
     public string? Nombre { get; set; }
     public string? Descripcion { get; set; }
     public bool Activo { get; set; }
+    /// <summary>Al registrar una categoría, su primer material académico (al menos uno).</summary>
+    public List<MaterialAcademicoDTO> Materiales { get; set; } = [];
 }

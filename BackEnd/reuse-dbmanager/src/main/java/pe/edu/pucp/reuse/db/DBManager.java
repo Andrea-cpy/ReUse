@@ -46,6 +46,10 @@ public class DBManager {
         this.password = password;
     }
 
+    // P-01: hora de Peru (los mismos valores que pe.edu.pucp.reuse.modelo.HoraPeru; este modulo no depende del modelo).
+    private static final String ZONA_PERU = "America/Lima";
+    private static final String DESPLAZAMIENTO_PERU = "-05:00";
+
     public synchronized static DBManager getInstance (){
         if(instance == null){
             ResourceBundle rb = ResourceBundle.getBundle("db");
@@ -71,8 +75,15 @@ public class DBManager {
         // GlassFish define javax.net.ssl.keyStore/trustStore con su propio almacen (keystore.p12) sin
         // exponer la contrasena; si el driver los usa, la conexion SSL con la BD falla
         // ("keystore password was incorrect"). Por eso se desactiva ese uso.
+        // P-01: connectionTimeZone=America/Lima hace que el driver interprete los DATETIME en hora de Peru
+        // aunque la JVM este en UTC (lo usan los Timestamp que lee JasperReports). Los DAO leen y escriben
+        // LocalDateTime, que viaja tal cual, sin conversion.
         config.setJdbcUrl("jdbc:mysql://" + servidor + ":" + puerto + "/" + esquema
-                + "?sslMode=REQUIRED&fallbackToSystemKeyStore=false&fallbackToSystemTrustStore=false");
+                + "?sslMode=REQUIRED&fallbackToSystemKeyStore=false&fallbackToSystemTrustStore=false"
+                + "&connectionTimeZone=" + ZONA_PERU + "&forceConnectionTimeZoneToSession=false");
+        // P-01: cada conexion del pool usa la hora de Peru, asi NOW(), CURDATE() y los DEFAULT CURRENT_TIMESTAMP
+        // de las tablas no dependen de la zona horaria de RDS (UTC).
+        config.setConnectionInitSql("SET time_zone = '" + DESPLAZAMIENTO_PERU + "'");
         config.setUsername(usuario);
         config.setPassword(password);
         config.setMaximumPoolSize(leerEntero(rb, "pool.maximo", POOL_MAXIMO));

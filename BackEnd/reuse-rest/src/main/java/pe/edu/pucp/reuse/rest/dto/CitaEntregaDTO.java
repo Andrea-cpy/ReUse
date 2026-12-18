@@ -8,8 +8,27 @@ public class CitaEntregaDTO {
     private int idPuntoEntrega;
     private String nombrePuntoEntrega;
     private int idTransaccion;
+    // C05: confirmacion de la cita de cada parte (solo lectura; se registra con confirmar-cita).
+    private boolean confirmacionComprador;
+    private boolean confirmacionVendedor;
 
     public CitaEntregaDTO() {
+    }
+
+    public boolean isConfirmacionComprador() {
+        return confirmacionComprador;
+    }
+
+    public void setConfirmacionComprador(boolean confirmacionComprador) {
+        this.confirmacionComprador = confirmacionComprador;
+    }
+
+    public boolean isConfirmacionVendedor() {
+        return confirmacionVendedor;
+    }
+
+    public void setConfirmacionVendedor(boolean confirmacionVendedor) {
+        this.confirmacionVendedor = confirmacionVendedor;
     }
 
     public int getIdCita() {

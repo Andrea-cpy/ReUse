@@ -27,9 +27,13 @@ public class BLExceptionMapper implements ExceptionMapper<BLException> {
         boolean errorDeDatos = ex.getCause() instanceof SQLException;
         Response.Status status = errorDeDatos ? Response.Status.INTERNAL_SERVER_ERROR : Response.Status.BAD_REQUEST;
         LOG.log(errorDeDatos ? Level.SEVERE : Level.INFO, "[" + idSolicitud + "] " + ex.getMessage(), ex);
+        // L12-04: "codigo" (opcional) permite al cliente distinguir casos como la cuenta suspendida.
+        Map<String, String> cuerpo = ex.getCodigo() == null
+                ? Map.of("error", ex.getMessage(), "idSolicitud", idSolicitud)
+                : Map.of("error", ex.getMessage(), "idSolicitud", idSolicitud, "codigo", ex.getCodigo());
         return Response.status(status)
                 .type(MediaType.APPLICATION_JSON)
-                .entity(Map.of("error", ex.getMessage(), "idSolicitud", idSolicitud))
+                .entity(cuerpo)
                 .build();
     }
 }

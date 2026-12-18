@@ -24,7 +24,7 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
         try {
             if (calificacionDAO.obtenerPorTransaccionYCalificador(calificacion.getTransaccion().getIdTransaccion(),
                     calificacion.getCalificador().getIdUsuario()) != null) {
-                throw new BLException("El usuario ya califico esta transaccion");
+                throw new BLException("El usuario ya calificó esta transacción");
             }
         } catch (SQLException e) {
             throw new BLException("No se pudo verificar calificaciones previas", e);
@@ -40,7 +40,7 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo registrar la calificacion. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo registrar la calificación. Inténtalo de nuevo.", e);
         }
         // RF-18: con la reputacion ya recalculada, se evaluan las insignias del calificado.
         new InsigniaUsuarioBLImpl().evaluarSinFallar(calificacion.getCalificado().getIdUsuario());
@@ -77,7 +77,7 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
         Calificacion actual = buscarCalificacion(calificacion.getIdCalificacion());
         if (actual.getTransaccion().getIdTransaccion() != calificacion.getTransaccion().getIdTransaccion()
                 || actual.getCalificador().getIdUsuario() != calificacion.getCalificador().getIdUsuario()) {
-            throw new BLException("No se puede cambiar la transaccion ni el calificador de una calificacion");
+            throw new BLException("No se puede cambiar la transacción ni el calificador de una calificación");
         }
 
         TransactionsManager.iniciar();
@@ -90,7 +90,7 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo actualizar la calificacion. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo actualizar la calificación. Inténtalo de nuevo.", e);
         }
     }
 
@@ -108,7 +108,7 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo eliminar la calificacion. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo eliminar la calificación. Inténtalo de nuevo.", e);
         }
     }
 
@@ -117,7 +117,7 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
         try {
             return calificacionDAO.findById(idCalificacion);
         } catch (SQLException e) {
-            throw new BLException("No se pudo recuperar la calificacion", e);
+            throw new BLException("No se pudo recuperar la calificación", e);
         }
     }
 
@@ -126,7 +126,7 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
         try {
             return calificacionDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las calificaciones", e);
+            throw new BLException("No se pudieron listar las calificaciones", e);
         }
     }
 
@@ -136,19 +136,19 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
      */
     private void validarYCompletar(Calificacion calificacion) throws BLException {
         if (calificacion == null) {
-            throw new BLException("La calificacion no puede ser nula");
+            throw new BLException("La calificación no puede ser nula");
         }
         if (calificacion.getPuntaje() < 1 || calificacion.getPuntaje() > 5) {
-            throw new BLException("El puntaje debe estar entre 1 y 5 (se recibio " + calificacion.getPuntaje() + ")");
+            throw new BLException("El puntaje debe estar entre 1 y 5 (se recibió " + calificacion.getPuntaje() + ")");
         }
         validarLongitudMaxima(calificacion.getComentario(), 500, "El comentario");
         if (calificacion.getTransaccion() == null) {
-            throw new BLException("La calificacion debe indicar la transaccion");
+            throw new BLException("La calificación debe indicar la transacción");
         }
         Transaccion transaccion = buscarTransaccion(calificacion.getTransaccion().getIdTransaccion());
         if (transaccion.getEstado() != EstadoTransaccion.COMPLETADA) {
-            throw new BLException("Solo se pueden calificar transacciones COMPLETADAS (estado actual: "
-                    + transaccion.getEstado() + ")");
+            throw new BLException("Solo se pueden calificar transacciones completadas (estado actual: "
+                    + texto(transaccion.getEstado()) + ")");
         }
         UsuarioPUCP calificador = buscarUsuario(calificacion.getCalificador(), "calificador");
         int idComprador = transaccion.getComprador().getIdUsuario();
@@ -162,11 +162,11 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
             calificado.setIdUsuario(idComprador);
             calificacion.setTipoCalificacion(TipoCalificacion.VENDEDOR_A_COMPRADOR);
         } else {
-            throw new BLException("Solo el comprador o el vendedor de la transaccion pueden calificar");
+            throw new BLException("Solo el comprador o el vendedor de la transacción pueden calificar");
         }
         if (calificacion.getCalificado() != null
                 && calificacion.getCalificado().getIdUsuario() != calificado.getIdUsuario()) {
-            throw new BLException("Solo se puede calificar a la otra parte de la transaccion");
+            throw new BLException("Solo se puede calificar a la otra parte de la transacción");
         }
         if (calificacion.getCalificado() == null) {
             calificacion.setCalificado(calificado);
@@ -176,7 +176,7 @@ public class CalificacionBLImpl extends BaseBLImpl implements CalificacionBL {
     private Calificacion buscarCalificacion(int idCalificacion) throws BLException {
         Calificacion calificacion = findById(idCalificacion);
         if (calificacion == null || !calificacion.isActivo()) {
-            throw new BLException("La calificacion no existe o ya no esta disponible");
+            throw new BLException("La calificación no existe o ya no está disponible");
         }
         return calificacion;
     }

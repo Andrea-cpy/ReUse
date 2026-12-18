@@ -20,12 +20,12 @@ public class RespuestaRapidaBLImpl extends BaseBLImpl implements RespuestaRapida
     public int insert(RespuestaRapida respuesta) throws BLException {
         validarDatos(respuesta);
         if (listarPorCreador(respuesta.getCreador().getIdUsuario()).size() >= MAXIMO_POR_USUARIO) {
-            throw new BLException("Un usuario puede tener como maximo " + MAXIMO_POR_USUARIO + " respuestas rapidas");
+            throw new BLException("Un usuario puede tener como máximo " + MAXIMO_POR_USUARIO + " respuestas rápidas");
         }
         try {
             return respuestaDAO.insert(respuesta);
         } catch (SQLException e) {
-            throw new BLException("No se pudo registrar la respuesta rapida", e);
+            throw new BLException("No se pudo registrar la respuesta rápida", e);
         }
     }
 
@@ -34,12 +34,12 @@ public class RespuestaRapidaBLImpl extends BaseBLImpl implements RespuestaRapida
         validarDatos(respuesta);
         RespuestaRapida actual = buscarRespuesta(respuesta.getIdRespuesta());
         if (actual.getCreador().getIdUsuario() != respuesta.getCreador().getIdUsuario()) {
-            throw new BLException("Solo el creador puede editar su respuesta rapida");
+            throw new BLException("Solo el creador puede editar su respuesta rápida");
         }
         try {
             return respuestaDAO.update(respuesta);
         } catch (SQLException e) {
-            throw new BLException("No se pudo actualizar la respuesta rapida", e);
+            throw new BLException("No se pudo actualizar la respuesta rápida", e);
         }
     }
 
@@ -49,7 +49,7 @@ public class RespuestaRapidaBLImpl extends BaseBLImpl implements RespuestaRapida
         try {
             return respuestaDAO.delete(idRespuesta);
         } catch (SQLException e) {
-            throw new BLException("No se pudo eliminar la respuesta rapida", e);
+            throw new BLException("No se pudo eliminar la respuesta rápida", e);
         }
     }
 
@@ -58,7 +58,7 @@ public class RespuestaRapidaBLImpl extends BaseBLImpl implements RespuestaRapida
         try {
             return respuestaDAO.findById(idRespuesta);
         } catch (SQLException e) {
-            throw new BLException("No se pudo recuperar la respuesta rapida", e);
+            throw new BLException("No se pudo recuperar la respuesta rápida", e);
         }
     }
 
@@ -67,7 +67,7 @@ public class RespuestaRapidaBLImpl extends BaseBLImpl implements RespuestaRapida
         try {
             return respuestaDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las respuestas rapidas", e);
+            throw new BLException("No se pudieron listar las respuestas rápidas", e);
         }
     }
 
@@ -76,23 +76,23 @@ public class RespuestaRapidaBLImpl extends BaseBLImpl implements RespuestaRapida
         try {
             return respuestaDAO.listarPorCreador(idCreador);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las respuestas rapidas del usuario", e);
+            throw new BLException("No se pudieron listar las respuestas rápidas del usuario", e);
         }
     }
 
     private void validarDatos(RespuestaRapida respuesta) throws BLException {
         if (respuesta == null) {
-            throw new BLException("La respuesta rapida no puede ser nula");
+            throw new BLException("La respuesta rápida no puede ser nula");
         }
-        validarTexto(respuesta.getTexto(), "El texto de la respuesta rapida es obligatorio");
-        validarLongitudMaxima(respuesta.getTexto(), 500, "El texto de la respuesta rapida");
+        validarTexto(respuesta.getTexto(), "El texto de la respuesta rápida es obligatorio");
+        validarLongitudMaxima(respuesta.getTexto(), 500, "El texto de la respuesta rápida");
         buscarUsuario(respuesta.getCreador(), "creador");
     }
 
     private RespuestaRapida buscarRespuesta(int idRespuesta) throws BLException {
         RespuestaRapida respuesta = findById(idRespuesta);
         if (respuesta == null || !respuesta.isActivo()) {
-            throw new BLException("La respuesta rapida no existe o ya no esta disponible");
+            throw new BLException("La respuesta rápida no existe o ya no está disponible");
         }
         return respuesta;
     }

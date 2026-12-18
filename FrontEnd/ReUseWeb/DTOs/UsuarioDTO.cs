@@ -15,6 +15,9 @@ public class UsuarioDTO
     public string? NombreFacultad { get; set; }
     public bool Verificado { get; set; }
     public string? EstadoCuenta { get; set; }
+    /// <summary>L12-04: motivo y fecha de la suspensión (null si no está suspendida).</summary>
+    public string? MotivoSuspension { get; set; }
+    public string? FechaSuspension { get; set; }
     public decimal ReputacionVendedor { get; set; }
     public decimal ReputacionComprador { get; set; }
     public int ContadorReportes { get; set; }

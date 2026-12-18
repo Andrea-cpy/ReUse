@@ -23,7 +23,7 @@ else if (!codigoEnviado)
 {
     <p class="small-muted mb-4">Ingresa tu correo institucional y te enviaremos un código de verificación.</p>
     <Alertas Error="@Error" />
-    <EditForm Model="solicitud" OnValidSubmit="Solicitar" FormName="recuperar-correo">
+    <EditForm Model="solicitud" OnValidSubmit="Solicitar" FormName="recuperar-correo" novalidate>
         <DataAnnotationsValidator />
         <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
         <div class="mb-3">
@@ -41,7 +41,7 @@ else
 {
     <p class="small-muted mb-3">Si <strong>@solicitud.Correo</strong> está registrado en ReUse, te enviamos un código de 6 dígitos (vence en 15 minutos). Ingrésalo y elige tu nueva contraseña.</p>
     <Alertas Error="@Error" />
-    <EditForm Model="cambio" OnValidSubmit="Restablecer" FormName="recuperar-cambio">
+    <EditForm Model="cambio" OnValidSubmit="Restablecer" FormName="recuperar-cambio" novalidate>
         <DataAnnotationsValidator />
         <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
         <div class="mb-3">
@@ -62,7 +62,7 @@ else
         </div>
         <BotonEnviar Texto="Cambiar contraseña" Procesando="@Procesando" Clase="btn-primary w-100 py-2" />
     </EditForm>
-    <button class="btn btn-link w-100 mt-2" disabled="@Procesando" @onclick="Solicitar">Enviar un código nuevo</button>
+    <BotonAccion Texto="Enviar un código nuevo" Clase="btn-link w-100 mt-2" Procesando="@Procesando" OnClick="Solicitar" />
 }
 
 @code {

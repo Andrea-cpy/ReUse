@@ -33,6 +33,7 @@ import pe.edu.pucp.reuse.rest.dto.InsigniaUsuarioDTO;
 import pe.edu.pucp.reuse.rest.dto.ReputacionDTO;
 import pe.edu.pucp.reuse.rest.dto.UsuarioDTO;
 import pe.edu.pucp.reuse.rest.mapper.GamificacionMapper;
+import pe.edu.pucp.reuse.rest.dto.MotivoDTO;
 import pe.edu.pucp.reuse.rest.mapper.UsuarioMapper;
 
 /** RF-01: registro, perfil, contrasena y estado de la cuenta (verificar, suspender, reactivar). */
@@ -59,7 +60,7 @@ public class UsuariosResource {
     public Response findById(@PathParam("id") int id) throws BLException {
         UsuarioPUCP usuario = usuarioBL.findById(id);
         if (usuario == null) {
-            return Respuestas.noEncontrado("El usuario no existe o ya no esta disponible");
+            return Respuestas.noEncontrado("El usuario no existe o ya no está disponible");
         }
         return Response.ok(UsuarioMapper.toDTO(usuario)).build();
     }
@@ -88,7 +89,7 @@ public class UsuariosResource {
     @Path("/{id}/contrasena")
     public Response cambiarContrasena(@PathParam("id") int id, CambioContrasenaDTO cambio) throws BLException {
         if (cambio == null) {
-            return Respuestas.solicitudInvalida("Debe enviar la contrasena actual y la nueva");
+            return Respuestas.solicitudInvalida("Debe enviar la contraseña actual y la nueva");
         }
         usuarioBL.cambiarContrasena(id, cambio.getContrasenaActual(), cambio.getContrasenaNueva());
         return Response.noContent().build();
@@ -101,10 +102,11 @@ public class UsuariosResource {
         return Response.ok(UsuarioMapper.toDTO(usuarioBL.findById(id))).build();
     }
 
+    /** L12-04: el cuerpo trae {"motivo": "..."} (obligatorio); el usuario lo vera al intentar iniciar sesion. */
     @PUT
     @Path("/{id}/suspender")
-    public Response suspender(@PathParam("id") int id) throws BLException {
-        usuarioBL.suspenderCuenta(id);
+    public Response suspender(@PathParam("id") int id, MotivoDTO motivo) throws BLException {
+        usuarioBL.suspenderCuenta(id, motivo == null ? null : motivo.getMotivo());
         return Response.ok(UsuarioMapper.toDTO(usuarioBL.findById(id))).build();
     }
 
@@ -121,7 +123,7 @@ public class UsuariosResource {
     public Response reputacion(@PathParam("id") int id) throws BLException {
         UsuarioPUCP usuario = usuarioBL.findById(id);
         if (usuario == null) {
-            return Respuestas.noEncontrado("El usuario no existe o ya no esta disponible");
+            return Respuestas.noEncontrado("El usuario no existe o ya no está disponible");
         }
         // Las sanciones se cuentan en paralelo con las metricas (cada consulta abre su conexion a la BD).
         CompletableFuture<Integer> sanciones = CompletableFuture.supplyAsync(() -> {
@@ -148,6 +150,8 @@ public class UsuariosResource {
         dto.setCalificacionPromedio(promedio);
         try {
             dto.setSancionesRecientes(sanciones.join());
+            dto.setSancionesParaSuspender(ReporteUsuarioBLImpl.SANCIONES_PARA_SUSPENDER);
+            dto.setDiasVentanaSanciones(ReporteUsuarioBLImpl.DIAS_VENTANA_SANCIONES);
         } catch (CompletionException e) {
             if (e.getCause() instanceof BLException causa) {
                 throw causa;
@@ -157,13 +161,14 @@ public class UsuariosResource {
         return Response.ok(dto).build();
     }
 
-    /** RF-13: sanciones en la ventana de 90 dias (con 4 o mas la cuenta se suspende). */
+    /** RF-13: sanciones en la ventana de DIAS_VENTANA_SANCIONES dias (con SANCIONES_PARA_SUSPENDER la cuenta se suspende). */
     @GET
     @Path("/{id}/sanciones")
     public Response sanciones(@PathParam("id") int id) throws BLException {
         return Response.ok(Map.of("idUsuario", id,
                 "sancionesRecientes", new ReporteUsuarioBLImpl().contarSancionesRecientes(id),
-                "sancionesParaSuspender", 4, "diasVentana", 90)).build();
+                "sancionesParaSuspender", ReporteUsuarioBLImpl.SANCIONES_PARA_SUSPENDER,
+                "diasVentana", ReporteUsuarioBLImpl.DIAS_VENTANA_SANCIONES)).build();
     }
 
     /** RF-18: insignias obtenidas por el usuario (con descripcion e icono del catalogo). */

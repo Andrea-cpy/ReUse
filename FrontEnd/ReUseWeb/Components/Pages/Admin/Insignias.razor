@@ -62,7 +62,7 @@
                             <td><BadgeEstado Estado="@(i.Activo ? "ACTIVA" : "INACTIVA")" /></td>
                             <td class="text-end text-nowrap">
                                 <NavLink class="btn btn-light btn-sm" href="@($"admin/insignias/{i.IdInsignia}/editar")" title="Editar"><i class="bi bi-pencil"></i></NavLink>
-                                <button class="btn btn-light btn-sm text-danger" title="Eliminar" @onclick="() => aEliminar = i"><i class="bi bi-trash"></i></button>
+                                <button class="btn btn-light btn-sm text-danger" title="Eliminar" @onclick="() => { aEliminar = i; mostrarEliminar = true; }"><i class="bi bi-trash"></i></button>
                             </td>
                         </tr>
                     }
@@ -76,14 +76,16 @@
     }
 </div>
 
-<ModalConfirmacion Visible="aEliminar is not null" VisibleChanged="@(v => { if (!v) aEliminar = null; })"
-                   Titulo="Eliminar insignia" TextoConfirmar="Eliminar" ClaseBoton="btn-danger"
-                   Mensaje="@($"¿Eliminar «{aEliminar?.Nombre}»? Si ya se otorgó a algún usuario, desactívala en lugar de eliminarla.")"
+@* C16: el modal usa su propio bool; antes VisibleChanged dejaba aEliminar en null antes de OnConfirmar y no se eliminaba nada. *@
+<ModalConfirmacion @bind-Visible="mostrarEliminar"
+                   Titulo="Eliminar insignia" TextoConfirmar="Sí, eliminar" ClaseBoton="btn-danger"
+                   Mensaje="@($"¿Eliminar la insignia «{aEliminar?.Nombre}»? Esta acción no se puede deshacer. Si ya se otorgó a algún usuario, desactívala en lugar de eliminarla.")"
                    OnConfirmar="Eliminar" />
 
 @code {
     private List<InsigniaDTO> insignias = [];
     private InsigniaDTO? aEliminar;
+    private bool mostrarEliminar;
     private string texto = "";
     private string tipo = "";
     private bool cargando = true;

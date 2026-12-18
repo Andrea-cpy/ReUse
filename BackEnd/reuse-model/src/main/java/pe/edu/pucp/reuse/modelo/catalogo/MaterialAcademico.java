@@ -20,6 +20,8 @@ public class MaterialAcademico extends Registro {
 
     private CategoriaMaterial categoria;
     private List<Carrera> carreras;
+    // P-02: anuncios activos del material (lo calcula la base de datos al listarlo).
+    private int cantidadAnuncios;
     private final List<Anuncio> anuncios;
 
     public MaterialAcademico() {
@@ -60,6 +62,14 @@ public class MaterialAcademico extends Registro {
 
     public void setIdMaterial(int idMaterial) {
         this.idMaterial = idMaterial;
+    }
+
+    public int getCantidadAnuncios() {
+        return cantidadAnuncios;
+    }
+
+    public void setCantidadAnuncios(int cantidadAnuncios) {
+        this.cantidadAnuncios = cantidadAnuncios;
     }
 
     public String getTitulo() {

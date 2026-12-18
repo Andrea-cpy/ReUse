@@ -10,9 +10,8 @@
 
 <EncabezadoPagina Titulo="Notificaciones">
     <Acciones>
-        <button class="btn btn-light" disabled="@(Procesando || !notificaciones.Any(n => n.Estado == "NO_LEIDA"))" @onclick="MarcarTodas">
-            <i class="bi bi-check2-all me-1"></i> Marcar todas como leídas
-        </button>
+        <BotonAccion Texto="Marcar todas como leídas" Icono="bi-check2-all" Clase="btn-light" Procesando="@Procesando"
+                     Deshabilitado="@(!notificaciones.Any(n => n.Estado == "NO_LEIDA"))" OnClick="MarcarTodas" />
     </Acciones>
 </EncabezadoPagina>
 
@@ -68,9 +67,8 @@
                     }
                     @if (!leida)
                     {
-                        <button class="btn btn-sm btn-outline-primary" title="Marcar como leída" disabled="@Procesando" @onclick="() => Leer(n)">
-                            <i class="bi bi-check2"></i>
-                        </button>
+                        <BotonAccion Texto="Marcar como leída" Titulo="Marcar como leída" SoloIcono="true" Icono="bi-check2"
+                                     Clase="btn-sm btn-outline-primary" Procesando="@Procesando" OnClick="() => Leer(n)" />
                     }
                 </div>
             </div>

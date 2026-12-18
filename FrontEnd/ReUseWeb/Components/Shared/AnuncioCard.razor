@@ -2,6 +2,8 @@
 
 <div class="ru-anuncio">
     <ImagenMaterial Categoria="@Anuncio.NombreCategoria" Url="@Anuncio.Imagenes.FirstOrDefault()">
+        @* L12-06 *@
+        <EtiquetaRevision Visible="@Anuncio.EnRevision" Clase="position-absolute bottom-0 start-0 m-2" />
         @if (OnFavorito.HasDelegate)
         {
             <button type="button" class="fav" title="@(Favorito ? "Quitar de favoritos" : "Agregar a favoritos")"

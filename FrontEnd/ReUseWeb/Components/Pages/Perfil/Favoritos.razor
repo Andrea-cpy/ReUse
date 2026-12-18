@@ -38,9 +38,8 @@ else if (favoritos.Any())
                             <td class="small-muted">@Formato.Fecha(f.FechaGuardado)</td>
                             <td class="text-end text-nowrap">
                                 <NavLink class="btn btn-light btn-sm" href="@($"anuncios/{f.IdAnuncio}")" title="Ver"><i class="bi bi-eye"></i></NavLink>
-                                <button class="btn btn-light btn-sm text-danger" title="Quitar de favoritos" disabled="@Procesando" @onclick="() => Quitar(f)">
-                                    <i class="bi bi-heartbreak"></i>
-                                </button>
+                                <BotonAccion Texto="Quitar de favoritos" Titulo="Quitar de favoritos" SoloIcono="true" Icono="bi-heartbreak"
+                                             Clase="btn-light btn-sm text-danger" Procesando="@Procesando" OnClick="() => Quitar(f)" />
                             </td>
                         </tr>
                     }

@@ -14,6 +14,9 @@ public class UsuarioDTO {
     private String nombreFacultad;
     private boolean verificado;
     private String estadoCuenta;
+    // L12-04
+    private String motivoSuspension;
+    private String fechaSuspension;
     private double reputacionVendedor;
     private double reputacionComprador;
     private int contadorReportes;
@@ -110,6 +113,22 @@ public class UsuarioDTO {
 
     public void setVerificado(boolean verificado) {
         this.verificado = verificado;
+    }
+
+    public String getMotivoSuspension() {
+        return motivoSuspension;
+    }
+
+    public void setMotivoSuspension(String motivoSuspension) {
+        this.motivoSuspension = motivoSuspension;
+    }
+
+    public String getFechaSuspension() {
+        return fechaSuspension;
+    }
+
+    public void setFechaSuspension(String fechaSuspension) {
+        this.fechaSuspension = fechaSuspension;
     }
 
     public String getEstadoCuenta() {
