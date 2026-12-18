@@ -7,15 +7,45 @@ public static class Formato
 {
     private static readonly CultureInfo Peru = CultureInfo.GetCultureInfo("es-PE");
 
-    /// <summary>"EN_NEGOCIACION" → "En negociacion".</summary>
+    // C12: valores de enum que llevan tilde o se leen mejor con otra redacción.
+    private static readonly Dictionary<string, string> Etiquetas = new()
+    {
+        ["EN_NEGOCIACION"] = "En negociación",
+        ["PENDIENTE_VERIFICACION"] = "Pendiente de verificación",
+        ["NO_LEIDA"] = "No leída",
+        ["LEIDA"] = "Leída",
+        ["INFORMACION_FALSA"] = "Información falsa",
+        ["NO_SE_PRESENTO_A_LA_CITA"] = "No se presentó a la cita",
+        ["CALIFICACION_PROMEDIO"] = "Calificación promedio",
+        ["MODERACION"] = "Moderación",
+        ["RECORDATORIO_CITA"] = "Recordatorio de cita",
+        ["SOLICITUD_CONTACTO"] = "Solicitud de contacto",
+        ["CAMBIO_ESTADO_ANUNCIO"] = "Cambio de estado del anuncio"
+    };
+
+    /// <summary>"EN_NEGOCIACION" → "En negociación"; "CITA_CONFIRMADA" → "Cita confirmada".</summary>
     public static string Texto(string? valorEnum) =>
         string.IsNullOrEmpty(valorEnum) ? "" :
+        Etiquetas.TryGetValue(valorEnum, out string? etiqueta) ? etiqueta :
         char.ToUpper(valorEnum[0]) + valorEnum[1..].ToLower().Replace('_', ' ');
 
     public static string Soles(decimal monto) => "S/ " + monto.ToString("0.00", CultureInfo.InvariantCulture);
 
-    public static DateTime? AFecha(string? iso) =>
-        DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fecha) ? fecha : null;
+    /// <summary>
+    /// P-01: el backend envía la hora de Perú en ISO sin "Z" ni desplazamiento; se lee tal cual (no se convierte
+    /// a la zona del servidor web). Si llegara con desplazamiento, se pasa a hora de Perú una sola vez.
+    /// </summary>
+    public static DateTime? AFecha(string? iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso)) return null;
+        if (DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset conZona)
+            && (iso.EndsWith('Z') || iso.LastIndexOfAny(['+', '-']) > iso.IndexOf('T')) && iso.Contains('T'))
+        {
+            return HoraPeru.DesdeUtc(conZona.UtcDateTime);
+        }
+        return DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fecha)
+            ? DateTime.SpecifyKind(fecha, DateTimeKind.Unspecified) : null;
+    }
 
     /// <summary>"2026-11-12T12:30" → "12/11/2026".</summary>
     public static string Fecha(string? iso) => AFecha(iso)?.ToString("dd/MM/yyyy", Peru) ?? "—";

@@ -17,6 +17,7 @@ public final class PuntoEntregaMapper {
         dto.setReferencia(punto.getReferencia());
         dto.setUbicacion(punto.getUbicacion());
         dto.setActivo(punto.isActivo());
+        dto.setTieneTransaccionesActivas(punto.isTieneTransaccionesActivas());
         return dto;
     }
 

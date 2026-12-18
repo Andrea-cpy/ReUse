@@ -7,6 +7,7 @@ import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -73,6 +74,31 @@ public final class ServicioCorreo {
             }
         }
         return instancia;
+    }
+
+    /**
+     * F-04: detiene el hilo de envio cuando se repliega la aplicacion (lo llama CierrePoolListener).
+     * Espera hasta 10 segundos a que terminen los correos en cola; luego interrumpe los que sigan.
+     */
+    public static void cerrar() {
+        ServicioCorreo actual;
+        synchronized (ServicioCorreo.class) {
+            actual = instancia;
+            instancia = null;
+        }
+        if (actual == null) {
+            return;
+        }
+        actual.envios.shutdown();
+        try {
+            if (!actual.envios.awaitTermination(10, TimeUnit.SECONDS)) {
+                actual.envios.shutdownNow();
+                LOG.warning("Se interrumpieron correos pendientes al detener la aplicacion");
+            }
+        } catch (InterruptedException e) {
+            actual.envios.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** true si hay usuario y clave SMTP; sin ellos no se puede enviar nada. */

@@ -44,7 +44,7 @@ public class CalificacionesResource {
         } else if (idCalificador > 0) {
             calificaciones = calificacionBL.listarPorCalificador(idCalificador);
         } else {
-            return Respuestas.solicitudInvalida("Debe indicar ?calificado=ID o ?calificador=ID");
+            return Respuestas.solicitudInvalida("Debe indicar a quién se calificó o quién calificó");
         }
         List<CalificacionDTO> dtos = GamificacionMapper.calificacionesToDTOs(calificaciones);
         dtos.sort(Comparator.comparing(CalificacionDTO::getFecha, Comparator.nullsLast(Comparator.reverseOrder())));
@@ -54,7 +54,7 @@ public class CalificacionesResource {
     @POST
     public Response calificar(CalificacionDTO dto) throws BLException {
         if (dto == null) {
-            return Respuestas.solicitudInvalida("Debe enviar la calificacion");
+            return Respuestas.solicitudInvalida("Debe enviar la calificación");
         }
         int id = calificacionBL.insert(GamificacionMapper.toModelo(dto));
         return Response.created(URI.create("calificaciones/" + id))

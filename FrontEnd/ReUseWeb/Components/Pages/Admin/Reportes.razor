@@ -1,16 +1,18 @@
 @page "/admin/reportes"
 @inherits PaginaBase
 @inject IDenunciaService DenunciaService
+@inject IAcademicoService AcademicoService
 
 @* RF-04: bandeja de denuncias de usuarios (fraude, inasistencia...) y de anuncios → GET /denuncias.
-   Los PDF (JasperReports) se descargan desde /descargas/reportes/{nombre}, que llama a GET /reportes/{nombre}. *@
+   C07: los PDF los generan los servlets del war reuse-reportes (JasperReports); cada formulario arma la URL
+   con sus filtros y la abre en otra pestaña. F-01: el PDF pasa por /reportes-pdf de ReUseWeb (Reportes:BaseUrl en appsettings.json). *@
 
 <PageTitle>Reportes · Admin ReUse</PageTitle>
 
 <EncabezadoPagina Titulo="Reportes e incidentes" Subtitulo="Denuncias de la comunidad sobre usuarios y anuncios. Resuélvelas o desestímalas.">
     <Acciones>
-        <a class="btn btn-primary" href="@UrlPdf" target="_blank" download>
-            <i class="bi bi-file-earmark-pdf me-1"></i> Descargar PDF
+        <a class="btn btn-outline-primary" href="admin/reportes#reportes-pdf">
+            <i class="bi bi-file-earmark-pdf me-1"></i> Reportes PDF
         </a>
     </Acciones>
 </EncabezadoPagina>
@@ -95,16 +97,83 @@
     }
 </div>
 
-<div class="ru-card ru-card-body mt-4">
-    <h2 class="h3 mb-1"><i class="bi bi-file-earmark-pdf me-1"></i> Otros reportes PDF</h2>
-    <p class="small-muted mb-3">Reportes en PDF listos para descargar.</p>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary" href="descargas/reportes/transacciones" target="_blank" download>
-            <i class="bi bi-arrow-left-right me-1"></i> Transacciones y montos vendidos
-        </a>
-        <a class="btn btn-outline-primary" href="descargas/reportes/usuarios" target="_blank" download>
-            <i class="bi bi-people me-1"></i> Reputación y sanciones de usuarios
-        </a>
+@* C07: un formulario de filtros por reporte; "Generar PDF" abre el reporte filtrado en otra pestaña. *@
+<h2 id="reportes-pdf" class="h3 mt-4 mb-1"><i class="bi bi-file-earmark-pdf me-1"></i> Reportes PDF</h2>
+<p class="small-muted mb-3">Elige los filtros y genera el reporte. Deja un filtro en «Todos» o una fecha vacía para no filtrar por ese dato.</p>
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="ru-card ru-card-body h-100 d-flex flex-column">
+            <h3 class="h5 mb-3"><i class="bi bi-flag me-1"></i> Incidentes</h3>
+            <label class="form-label small" for="pdf-inc-tipo">Tipo</label>
+            <select id="pdf-inc-tipo" class="form-select mb-2" @bind="incTipo">
+                <option value="">Todos</option>
+                <option value="USUARIO">Usuario</option>
+                <option value="ANUNCIO">Anuncio</option>
+            </select>
+            <label class="form-label small" for="pdf-inc-estado">Estado de revisión</label>
+            <select id="pdf-inc-estado" class="form-select mb-2" @bind="incEstado">
+                <option value="">Todos</option>
+                <option value="PENDIENTE">Pendiente</option>
+                <option value="SANCIONADO">Sancionado</option>
+                <option value="DESESTIMADO">Desestimado</option>
+            </select>
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label small" for="pdf-inc-desde">Registrados desde</label>
+                    <input id="pdf-inc-desde" type="date" class="form-control" @bind="incDesde" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small" for="pdf-inc-hasta">Hasta</label>
+                    <input id="pdf-inc-hasta" type="date" class="form-control" @bind="incHasta" />
+                </div>
+            </div>
+            @BotonPdf(UrlIncidentes, RangoInvalido(incDesde, incHasta))
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="ru-card ru-card-body h-100 d-flex flex-column">
+            <h3 class="h5 mb-3"><i class="bi bi-arrow-left-right me-1"></i> Transacciones</h3>
+            <label class="form-label small" for="pdf-tx-estado">Estado</label>
+            <select id="pdf-tx-estado" class="form-select mb-2" @bind="txEstado">
+                <option value="">Todos</option>
+                <option value="EN_NEGOCIACION">En negociación</option>
+                <option value="CITA_CONFIRMADA">Cita confirmada</option>
+                <option value="COMPLETADA">Completada</option>
+                <option value="CANCELADA">Cancelada</option>
+            </select>
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label small" for="pdf-tx-desde">Iniciadas desde</label>
+                    <input id="pdf-tx-desde" type="date" class="form-control" @bind="txDesde" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small" for="pdf-tx-hasta">Hasta</label>
+                    <input id="pdf-tx-hasta" type="date" class="form-control" @bind="txHasta" />
+                </div>
+            </div>
+            @BotonPdf(UrlTransacciones, RangoInvalido(txDesde, txHasta))
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="ru-card ru-card-body h-100 d-flex flex-column">
+            <h3 class="h5 mb-3"><i class="bi bi-people me-1"></i> Usuarios</h3>
+            <label class="form-label small" for="pdf-us-estado">Estado de cuenta</label>
+            <select id="pdf-us-estado" class="form-select mb-2" @bind="usEstado">
+                <option value="">Todos</option>
+                <option value="ACTIVA">Activa</option>
+                <option value="PENDIENTE_VERIFICACION">Pendiente de verificación</option>
+                <option value="SUSPENDIDA">Suspendida</option>
+            </select>
+            <label class="form-label small" for="pdf-us-facultad">Facultad</label>
+            <select id="pdf-us-facultad" class="form-select mb-3" @bind="usFacultad">
+                <option value="0">Todas</option>
+                @foreach (FacultadDTO f in facultades)
+                {
+                    <option value="@f.IdFacultad">@f.Nombre</option>
+                }
+            </select>
+            @BotonPdf(UrlUsuarios, null)
+        </div>
     </div>
 </div>
 
@@ -129,15 +198,73 @@
         .Where(d => string.IsNullOrWhiteSpace(texto) ||
                     $"{Reportado(d)} {d.NombreDenunciante} {d.Descripcion} {d.Motivo}".Contains(texto.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>El PDF respeta los filtros de tipo y estado que se ven en pantalla.</summary>
-    private string UrlPdf => $"descargas/reportes/incidentes?tipo={tipo}&estado={estado}";
+    // ---------- C07: filtros de los reportes PDF ----------
+    private List<FacultadDTO> facultades = [];
+    private string incTipo = "";
+    private string incEstado = "";
+    private DateTime? incDesde;
+    private DateTime? incHasta;
+    private string txEstado = "";
+    private DateTime? txDesde;
+    private DateTime? txHasta;
+    private string usEstado = "";
+    private int usFacultad;
+
+    private string UrlIncidentes => UrlReporte("incidentes",
+        ("tipo", incTipo), ("estado", incEstado), ("desde", Iso(incDesde)), ("hasta", Iso(incHasta)));
+
+    private string UrlTransacciones => UrlReporte("transacciones",
+        ("estado", txEstado), ("desde", Iso(txDesde)), ("hasta", Iso(txHasta)));
+
+    private string UrlUsuarios => UrlReporte("usuarios",
+        ("estado", usEstado), ("facultad", usFacultad > 0 ? usFacultad.ToString() : ""));
+
+    // F-01: el PDF se pide a ReUseWeb (/reportes-pdf), que lo trae del war reuse-reportes (Reportes:BaseUrl)
+    // con el administrador de la sesión. Los filtros vacíos no se envían.
+    private string UrlReporte(string reporte, params (string Clave, string Valor)[] filtros)
+    {
+        IEnumerable<string> parametros = filtros
+            .Where(f => !string.IsNullOrWhiteSpace(f.Valor))
+            .Select(f => $"{f.Clave}={Uri.EscapeDataString(f.Valor)}");
+        return $"{ReportesEndpoints.Ruta}/{reporte}?{string.Join('&', parametros)}";
+    }
+
+    /// <summary>Mensaje cuando /reportes-pdf no pudo generar el PDF.</summary>
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? ErrorReporte { get; set; }
+
+    private static string Iso(DateTime? fecha) => fecha?.ToString("yyyy-MM-dd") ?? "";
+
+    private static string? RangoInvalido(DateTime? desde, DateTime? hasta) =>
+        desde is not null && hasta is not null && desde > hasta
+            ? "La fecha «desde» no puede ser posterior a la fecha «hasta»."
+            : null;
+
+    // Con un rango inválido no se arma la URL: el botón queda deshabilitado y se explica por qué.
+    private RenderFragment BotonPdf(string url, string? error) =>
+        @<div class="mt-auto">
+            @if (error is not null)
+            {
+                <div class="small text-danger mb-2"><i class="bi bi-exclamation-circle me-1"></i>@error</div>
+                <button type="button" class="btn btn-primary w-100" disabled><i class="bi bi-file-earmark-pdf me-1"></i> Generar PDF</button>
+            }
+            else
+            {
+                <a class="btn btn-primary w-100" href="@url" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i> Generar PDF</a>
+            }
+        </div>;
 
     private static string Reportado(DenunciaDTO d) =>
         d.Tipo == "ANUNCIO" ? d.TituloAnuncio ?? $"Anuncio #{d.IdAnuncio}" : d.NombreDenunciado ?? $"Usuario #{d.IdDenunciado}";
 
     protected override async Task OnInitializedAsync()
     {
-        await Ejecutar(async () => denuncias = await DenunciaService.Listar());
+        await Ejecutar(async () =>
+        {
+            denuncias = await DenunciaService.Listar();
+            facultades = await AcademicoService.ListarFacultades();
+        });
+        Error ??= ErrorReporte;
         cargando = false;
     }
 }

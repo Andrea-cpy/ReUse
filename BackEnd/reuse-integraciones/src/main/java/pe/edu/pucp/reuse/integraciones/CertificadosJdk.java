@@ -17,33 +17,41 @@ import javax.net.ssl.TrustManagerFactory;
  * con "PKIX path building failed". Por eso se usa java.home/lib/security/cacerts.
  */
 public final class CertificadosJdk {
-    private static volatile SSLSocketFactory fabrica;
+    private static volatile SSLContext contexto;
 
     private CertificadosJdk() {
     }
 
     /** SSLSocketFactory que confia en las autoridades del JDK. Se crea una sola vez. */
     public static SSLSocketFactory fabricaSsl() {
-        if (fabrica == null) {
+        return contextoSsl().getSocketFactory();
+    }
+
+    /**
+     * SSLContext que confia en las autoridades del JDK, para java.net.http.HttpClient
+     * (C11: descarga de las fotos de los anuncios). Se crea una sola vez.
+     */
+    public static SSLContext contextoSsl() {
+        if (contexto == null) {
             synchronized (CertificadosJdk.class) {
-                if (fabrica == null) {
-                    fabrica = crearFabrica();
+                if (contexto == null) {
+                    contexto = crearContexto();
                 }
             }
         }
-        return fabrica;
+        return contexto;
     }
 
     // El almacen se lee sin contrasena: solo contiene certificados publicos.
-    private static SSLSocketFactory crearFabrica() {
+    private static SSLContext crearContexto() {
         Path cacerts = Path.of(System.getProperty("java.home"), "lib", "security", "cacerts");
         try {
             KeyStore almacen = KeyStore.getInstance(cacerts.toFile(), (char[]) null);
             TrustManagerFactory confianza = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             confianza.init(almacen);
-            SSLContext contexto = SSLContext.getInstance("TLS");
-            contexto.init(null, confianza.getTrustManagers(), null);
-            return contexto.getSocketFactory();
+            SSLContext nuevo = SSLContext.getInstance("TLS");
+            nuevo.init(null, confianza.getTrustManagers(), null);
+            return nuevo;
         } catch (IOException | GeneralSecurityException e) {
             throw new IllegalStateException("No se pudo cargar los certificados del JDK desde " + cacerts, e);
         }

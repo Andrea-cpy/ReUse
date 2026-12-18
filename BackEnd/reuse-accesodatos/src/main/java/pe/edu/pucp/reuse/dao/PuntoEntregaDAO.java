@@ -8,6 +8,6 @@ public interface PuntoEntregaDAO extends DAO<PuntoEntrega> {
 
     PuntoEntrega obtenerPorNombre(String nombre) throws SQLException;
 
-    // Citas PROPUESTA o CONFIRMADA en el punto de entrega.
-    int contarCitasPendientes(int idPuntoEntrega) throws SQLException;
+    // C17: citas PROPUESTA o CONFIRMADA en el punto de transacciones EN_NEGOCIACION o CITA_CONFIRMADA.
+    int contarTransaccionesActivas(int idPuntoEntrega) throws SQLException;
 }

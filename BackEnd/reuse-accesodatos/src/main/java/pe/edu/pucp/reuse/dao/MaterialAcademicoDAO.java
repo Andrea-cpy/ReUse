@@ -12,4 +12,7 @@ import pe.edu.pucp.reuse.modelo.catalogo.MaterialAcademico;
 public interface MaterialAcademicoDAO extends DAO<MaterialAcademico> {
 
     int contarAnuncios(int idMaterial) throws SQLException;
+
+    // C02: material activo con ese titulo en la categoria (sin distinguir mayusculas); null si no hay.
+    MaterialAcademico obtenerPorTitulo(String titulo, int idCategoria) throws SQLException;
 }

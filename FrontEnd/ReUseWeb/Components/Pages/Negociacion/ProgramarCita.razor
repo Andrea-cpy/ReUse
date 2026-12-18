@@ -52,7 +52,7 @@ else if (t is not null)
                     <div class="col-md-6">
                         <label class="form-label requerido" for="fecha">Fecha</label>
                         <input id="fecha" type="date" class="form-control @(FechaPasada ? "is-invalid" : "")"
-                               min="@DateTime.Today.ToString("yyyy-MM-dd")" @bind="fecha" @bind:event="oninput" />
+                               min="@HoraPeru.Hoy().ToString("yyyy-MM-dd")" @bind="fecha" @bind:event="oninput" />
                     </div>
                     <div class="col-md-6">
                         <label class="form-label requerido" for="hora">Hora</label>
@@ -81,9 +81,8 @@ else if (t is not null)
                 <div class="mb-2"><i class="bi bi-geo-alt me-1"></i> @(puntos.FirstOrDefault(p => p.IdPuntoEntrega == idPunto)?.Nombre ?? "Sin punto elegido")</div>
                 <div class="mb-3"><i class="bi bi-calendar me-1"></i> @fecha.ToString("dd/MM/yyyy") · @hora.ToString("HH:mm")</div>
                 <div class="alert alert-light border small">La otra parte deberá confirmar la cita desde el detalle de la transacción.</div>
-                <button type="button" class="btn btn-primary w-100" disabled="@(Procesando || Faltantes.Count > 0)" @onclick="Guardar">
-                    <i class="bi bi-send me-1"></i> @(citaActual is null ? "Proponer cita" : "Guardar nueva propuesta")
-                </button>
+                <BotonAccion Texto="@(citaActual is null ? "Proponer cita" : "Guardar nueva propuesta")" Icono="bi-send" Clase="btn-primary w-100"
+                             Procesando="@Procesando" Deshabilitado="@(Faltantes.Count > 0)" OnClick="Guardar" />
                 @if (Faltantes.Count > 0)
                 {
                     <div class="ru-faltantes"><i class="bi bi-info-circle me-1"></i>Para continuar: @string.Join(" · ", Faltantes)</div>
@@ -100,10 +99,10 @@ else if (t is not null)
     private CitaEntregaDTO? citaActual;
     private List<PuntoEntregaDTO> puntos = [];
     private int idPunto;
-    private DateOnly fecha = DateOnly.FromDateTime(DateTime.Today.AddDays(2));
+    private DateOnly fecha = DateOnly.FromDateTime(HoraPeru.Hoy().AddDays(2));
     private TimeOnly hora = new(12, 30);
 
-    private bool FechaPasada => fecha.ToDateTime(hora) <= DateTime.Now;
+    private bool FechaPasada => fecha.ToDateTime(hora) <= HoraPeru.Ahora();
 
     private List<string> Faltantes =>
     [

@@ -12,12 +12,8 @@
 
 <EncabezadoPagina Titulo="Resumen" Subtitulo="Actividad general de la plataforma, calculada con los datos de la base.">
     <Acciones>
-        @* RF-04: reportes PDF generados con JasperReports en el backend Java *@
-        <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-outline-primary btn-sm" href="descargas/reportes/incidentes" target="_blank" download><i class="bi bi-file-earmark-pdf me-1"></i> Incidentes</a>
-            <a class="btn btn-outline-primary btn-sm" href="descargas/reportes/transacciones" target="_blank" download><i class="bi bi-file-earmark-pdf me-1"></i> Transacciones</a>
-            <a class="btn btn-outline-primary btn-sm" href="descargas/reportes/usuarios" target="_blank" download><i class="bi bi-file-earmark-pdf me-1"></i> Usuarios</a>
-        </div>
+        @* RF-04 / C07: los reportes PDF se generan con filtros desde la página de reportes *@
+        <NavLink class="btn btn-outline-primary btn-sm" href="admin/reportes#reportes-pdf"><i class="bi bi-file-earmark-pdf me-1"></i> Reportes PDF</NavLink>
     </Acciones>
 </EncabezadoPagina>
 

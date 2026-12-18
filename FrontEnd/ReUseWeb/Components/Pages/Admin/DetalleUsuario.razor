@@ -26,6 +26,11 @@ else
         <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
             <span class="me-auto small-muted align-self-center">
                 Estado de la cuenta: <BadgeEstado Estado="@u.EstadoCuenta" /> · Reportes recibidos: <strong>@u.ContadorReportes</strong>
+                @if (u.EstadoCuenta == "SUSPENDIDA")
+                {
+                    @* L12-04 *@
+                    <span class="d-block mt-1"><i class="bi bi-slash-circle text-danger me-1"></i>Suspendida el @Formato.FechaHora(u.FechaSuspension). Motivo: @(u.MotivoSuspension ?? "no se registró")</span>
+                }
             </span>
             @if (u.EstadoCuenta == "PENDIENTE_VERIFICACION")
             {
@@ -46,17 +51,18 @@ else
     @if (reputacion is not null)
     {
         int sanciones = reputacion.SancionesRecientes;
+        int umbral = Math.Max(1, reputacion.SancionesParaSuspender);
         <div class="ru-card ru-card-body mt-4">
             <div class="d-flex justify-content-between align-items-center mb-2">
-                <h2 class="h3 mb-0"><i class="bi bi-hammer me-1"></i> Sanciones de los últimos 90 días</h2>
-                <span class="fw-bold @(sanciones >= 4 ? "text-danger" : sanciones >= 2 ? "text-warning" : "")">@sanciones / 4</span>
+                <h2 class="h3 mb-0"><i class="bi bi-hammer me-1"></i> Sanciones de los últimos @reputacion.DiasVentanaSanciones días</h2>
+                <span class="fw-bold @(sanciones >= umbral ? "text-danger" : sanciones >= umbral - 2 ? "text-warning" : "")">@sanciones / @umbral</span>
             </div>
             <div class="progress" style="height:8px">
-                <div class="progress-bar @(sanciones >= 4 ? "bg-danger" : sanciones >= 2 ? "bg-warning" : "bg-success")" style="width:@(Math.Min(sanciones, 4) * 25)%"></div>
+                <div class="progress-bar @(sanciones >= umbral ? "bg-danger" : sanciones >= umbral - 2 ? "bg-warning" : "bg-success")" style="width:@(Math.Min(sanciones, umbral) * 100 / umbral)%"></div>
             </div>
             <div class="small-muted mt-2">
-                @(sanciones >= 4 ? "Alcanzó el límite: la cuenta se suspende automáticamente al sancionar un reporte." :
-                  $"Le faltan {4 - sanciones} sanción(es) para la suspensión automática (RF-13). Nivel de reputación: {Formato.Texto(reputacion.Nivel)}.")
+                @(sanciones >= umbral ? "Alcanzó el límite: la cuenta se suspende automáticamente al sancionar un reporte." :
+                  $"Le faltan {umbral - sanciones} sanción(es) para la suspensión automática. Nivel de reputación: {Formato.Texto(reputacion.Nivel)}.")
             </div>
         </div>
     }
@@ -84,9 +90,20 @@ else
     </div>
 }
 
-<ModalConfirmacion @bind-Visible="mostrarConfirmacion" Titulo="@Titulo" TextoConfirmar="Confirmar"
+<ModalConfirmacion @bind-Visible="mostrarConfirmacion" Titulo="@Titulo" TextoConfirmar="@TextoConfirmar"
                    ClaseBoton="@(accion == "suspender" ? "btn-danger" : "btn-primary")"
-                   Mensaje="@Mensaje" OnConfirmar="Confirmar" />
+                   PuedeConfirmar="@(accion != "suspender" || !string.IsNullOrWhiteSpace(motivoSuspension))"
+                   OnConfirmar="Confirmar">
+    <p class="@(accion == "suspender" ? "mb-3" : "mb-0")">@Mensaje</p>
+    @if (accion == "suspender")
+    {
+        @* L12-04: el motivo es obligatorio; el usuario lo verá al intentar iniciar sesión *@
+        <label class="form-label requerido" for="motivo-suspension">Motivo de la suspensión</label>
+        <textarea id="motivo-suspension" class="form-control" rows="3" maxlength="300" @bind="motivoSuspension" @bind:event="oninput"
+                  placeholder="Ej. Publicó anuncios con información falsa."></textarea>
+        <div class="small-muted mt-1">@Nombre verá este motivo al intentar iniciar sesión.</div>
+    }
+</ModalConfirmacion>
 
 @code {
     [Parameter] public int Id { get; set; }
@@ -95,6 +112,7 @@ else
     private List<AnuncioDTO> anuncios = [];
     private ReputacionDTO? reputacion;
     private string accion = "";
+    private string motivoSuspension = "";
     private bool mostrarConfirmacion;
     private bool cargando = true;
 
@@ -109,9 +127,16 @@ else
 
     private string Mensaje => accion switch
     {
-        "verificar" => $"La cuenta de {Nombre} pasará a ACTIVA y podrá iniciar sesión.",
-        "suspender" => $"{Nombre} no podrá iniciar sesión mientras su cuenta esté suspendida.",
-        _ => $"La cuenta de {Nombre} volverá a estar ACTIVA."
+        "verificar" => $"¿Verificar la cuenta de {Nombre}? Quedará activa y podrá iniciar sesión.",
+        "suspender" => $"¿Suspender la cuenta de {Nombre}? No podrá iniciar sesión hasta que un administrador la reactive.",
+        _ => $"¿Reactivar la cuenta de {Nombre}? Volverá a estar activa y se borrará el motivo de la suspensión."
+    };
+
+    private string TextoConfirmar => accion switch
+    {
+        "verificar" => "Sí, verificar",
+        "suspender" => "Sí, suspender",
+        _ => "Sí, reactivar"
     };
 
     protected override async Task OnParametersSetAsync()
@@ -119,7 +144,7 @@ else
         await Ejecutar(async () =>
         {
             u = await UsuarioService.Obtener(Id);
-            anuncios = await AnuncioService.ListarPorVendedor(Id);
+            anuncios = await AnuncioService.ListarPorVendedor(Id, await IdUsuarioAsync());
             reputacion = await InsigniaService.Reputacion(Id);
         });
         cargando = false;
@@ -128,6 +153,7 @@ else
     private void Pedir(string nuevaAccion)
     {
         accion = nuevaAccion;
+        motivoSuspension = "";
         mostrarConfirmacion = true;
     }
 
@@ -136,7 +162,7 @@ else
         Func<Task<UsuarioDTO>> llamada = accion switch
         {
             "verificar" => () => UsuarioService.Verificar(Id),
-            "suspender" => () => UsuarioService.Suspender(Id),
+            "suspender" => () => UsuarioService.Suspender(Id, motivoSuspension.Trim()),
             _ => () => UsuarioService.Reactivar(Id)
         };
         await Ejecutar(async () => u = await llamada(), $"Listo: la cuenta quedó {Formato.Texto(accion == "suspender" ? "SUSPENDIDA" : "ACTIVA").ToLower()}.");

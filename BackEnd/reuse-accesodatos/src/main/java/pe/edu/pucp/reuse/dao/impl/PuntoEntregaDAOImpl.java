@@ -118,8 +118,8 @@ public class PuntoEntregaDAOImpl extends RegistroDAOImpl<PuntoEntrega> implement
     }
 
     @Override
-    public int contarCitasPendientes(int idPuntoEntrega) throws SQLException {
-        return contar("{call contar_citas_pendientes_punto(?, ?)}", idPuntoEntrega);
+    public int contarTransaccionesActivas(int idPuntoEntrega) throws SQLException {
+        return contar("{call contar_transacciones_activas_punto(?, ?)}", idPuntoEntrega);
     }
 
     @Override
@@ -129,6 +129,7 @@ public class PuntoEntregaDAOImpl extends RegistroDAOImpl<PuntoEntrega> implement
         punto.setNombre(rs.getString("nombre"));
         punto.setReferencia(rs.getString("referencia"));
         punto.setUbicacion(rs.getString("ubicacion"));
+        punto.setTieneTransaccionesActivas(rs.getBoolean("tiene_transacciones_activas"));
         return punto;
     }
 }

@@ -37,8 +37,8 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
         validarDatos(oferta);
         Oferta actual = buscarOferta(oferta.getIdOferta());
         if (actual.getEstado() != EstadoOferta.PENDIENTE) {
-            throw new BLException("Solo se puede actualizar una oferta PENDIENTE (estado actual: "
-                    + actual.getEstado() + ")");
+            throw new BLException("Solo se puede actualizar una oferta pendiente (estado actual: "
+                    + texto(actual.getEstado()) + ")");
         }
         oferta.setEstado(actual.getEstado());
         try {
@@ -52,7 +52,7 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
     public int delete(int idOferta) throws BLException {
         Oferta actual = buscarOferta(idOferta);
         if (actual.getEstado() == EstadoOferta.ACEPTADA) {
-            throw new BLException("No se puede eliminar una oferta ACEPTADA: ya dio origen a una transaccion");
+            throw new BLException("No se puede eliminar una oferta aceptada: ya dio origen a una transacción");
         }
         try {
             return ofertaDAO.delete(idOferta);
@@ -75,7 +75,7 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
         try {
             return ofertaDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las ofertas", e);
+            throw new BLException("No se pudieron listar las ofertas", e);
         }
     }
 
@@ -84,7 +84,7 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
         try {
             return ofertaDAO.listarPorAnuncio(idAnuncio);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las ofertas del anuncio", e);
+            throw new BLException("No se pudieron listar las ofertas del anuncio", e);
         }
     }
 
@@ -97,16 +97,17 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
     public int aceptar(int idOferta) throws BLException {
         Oferta oferta = buscarOferta(idOferta);
         if (oferta.getEstado() != EstadoOferta.PENDIENTE) {
-            throw new BLException("Solo se puede aceptar una oferta PENDIENTE (estado actual: "
-                    + oferta.getEstado() + ")");
+            throw new BLException("Solo se puede aceptar una oferta pendiente (estado actual: "
+                    + texto(oferta.getEstado()) + ")");
         }
         Anuncio anuncio = buscarAnuncio(oferta.getAnuncio().getIdAnuncio());
         if (anuncio.getEstado() != EstadoAnuncio.DISPONIBLE) {
-            throw new BLException("El anuncio ya no esta DISPONIBLE (estado: " + anuncio.getEstado() + ")");
+            throw new BLException("El anuncio ya no está disponible (estado actual: " + texto(anuncio.getEstado()) + ")");
         }
         Transaccion negociacion = buscarNegociacionAbierta(anuncio.getIdAnuncio(),
                 oferta.getComprador().getIdUsuario());
 
+        boolean chatActivado;
         TransactionsManager.iniciar();
         try {
             ofertaDAO.cambiarEstado(idOferta, EstadoOferta.ACEPTADA);
@@ -121,14 +122,19 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
                 transaccionDAO.update(negociacion);
                 idTransaccion = negociacion.getIdTransaccion();
             }
+            // C04: aceptar la oferta abre (o reutiliza) el chat entre comprador y vendedor.
+            chatActivado = new CanalChatBLImpl().activarChat(anuncio, oferta.getComprador());
             TransactionsManager.commit();
             oferta.setEstado(EstadoOferta.ACEPTADA);
+            if (chatActivado) {
+                CanalChatBLImpl.avisarChatActivo(oferta.getComprador().getIdUsuario(), anuncio.getTitulo());
+            }
             return idTransaccion;
         } catch (SQLException | RuntimeException e) {
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo aceptar la oferta. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo aceptar la oferta. Inténtalo de nuevo.", e);
         }
     }
 
@@ -136,7 +142,7 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
     public void rechazar(int idOferta) throws BLException {
         Oferta oferta = buscarOferta(idOferta);
         if (oferta.getEstado() != EstadoOferta.PENDIENTE) {
-            throw new BLException("Solo se puede rechazar una oferta PENDIENTE");
+            throw new BLException("Solo se puede rechazar una oferta pendiente");
         }
         try {
             ofertaDAO.cambiarEstado(idOferta, EstadoOferta.RECHAZADA);
@@ -159,11 +165,20 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
     }
 
     @Override
+    public ArrayList<Oferta> listarPorVendedor(int idVendedor) throws BLException {
+        try {
+            return ofertaDAO.listarPorVendedor(idVendedor);
+        } catch (SQLException e) {
+            throw new BLException("No se pudieron listar las ofertas recibidas", e);
+        }
+    }
+
+    @Override
     public void contraofertar(int idOferta, double nuevoMonto) throws BLException {
         Oferta oferta = buscarOferta(idOferta);
         if (oferta.getEstado() != EstadoOferta.PENDIENTE) {
-            throw new BLException("Solo se puede contraofertar una oferta PENDIENTE (estado actual: "
-                    + oferta.getEstado() + ")");
+            throw new BLException("Solo se puede contraofertar una oferta pendiente (estado actual: "
+                    + texto(oferta.getEstado()) + ")");
         }
         Anuncio anuncio = buscarAnuncio(oferta.getAnuncio().getIdAnuncio());
         if (nuevoMonto <= oferta.getMontoPropuesto()) {
@@ -176,10 +191,21 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
         }
         oferta.setMontoPropuesto(nuevoMonto);
         oferta.setEstado(EstadoOferta.CONTRAOFERTADA);
+        // C04: contraofertar tambien abre (o reutiliza) el chat, en la misma transaccion de BD.
+        boolean chatActivado;
+        TransactionsManager.iniciar();
         try {
             ofertaDAO.update(oferta);
-        } catch (SQLException e) {
+            chatActivado = new CanalChatBLImpl().activarChat(anuncio, oferta.getComprador());
+            TransactionsManager.commit();
+        } catch (SQLException | RuntimeException e) {
+            if (TransactionsManager.activa()) {
+                TransactionsManager.rollback();
+            }
             throw new BLException("No se pudo registrar la contraoferta", e);
+        }
+        if (chatActivado) {
+            CanalChatBLImpl.avisarChatActivo(oferta.getComprador().getIdUsuario(), anuncio.getTitulo());
         }
     }
 
@@ -188,7 +214,7 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
         Oferta oferta = buscarOferta(idOferta);
         if (oferta.getEstado() != EstadoOferta.CONTRAOFERTADA) {
             throw new BLException("La oferta no tiene una contraoferta pendiente (estado actual: "
-                    + oferta.getEstado() + ")");
+                    + texto(oferta.getEstado()) + ")");
         }
         try {
             if (!acepta) {
@@ -213,7 +239,7 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
         UsuarioPUCP comprador = buscarUsuarioHabilitado(oferta.getComprador(), "comprador");
         Anuncio anuncio = buscarAnuncio(oferta.getAnuncio());
         if (anuncio.getEstado() != EstadoAnuncio.DISPONIBLE) {
-            throw new BLException("Solo se puede ofertar por un anuncio DISPONIBLE (estado: " + anuncio.getEstado() + ")");
+            throw new BLException("Solo se puede ofertar por un anuncio disponible (estado actual: " + texto(anuncio.getEstado()) + ")");
         }
         if (anuncio.getVendedor().getIdUsuario() == comprador.getIdUsuario()) {
             throw new BLException("El vendedor no puede ofertar por su propio anuncio");
@@ -238,14 +264,14 @@ public class OfertaBLImpl extends BaseBLImpl implements OfertaBL {
             }
             return null;
         } catch (SQLException e) {
-            throw new BLException("No se pudo verificar las negociaciones del anuncio", e);
+            throw new BLException("No se pudieron verificar las negociaciones del anuncio", e);
         }
     }
 
     private Oferta buscarOferta(int idOferta) throws BLException {
         Oferta oferta = findById(idOferta);
         if (oferta == null || !oferta.isActivo()) {
-            throw new BLException("La oferta no existe o ya no esta disponible");
+            throw new BLException("La oferta no existe o ya no está disponible");
         }
         return oferta;
     }

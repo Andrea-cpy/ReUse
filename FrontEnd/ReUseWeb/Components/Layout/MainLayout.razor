@@ -2,12 +2,23 @@
 @inject NavigationManager Nav
 @implements IDisposable
 
-@* Layout principal del estudiante PUCP: barra lateral + barra superior + contenido *@
+@* Layout principal del estudiante PUCP: barra lateral + barra superior + contenido.
+   Si un administrador abre una página compartida (perfil público, detalle de anuncio…), conserva
+   el menú de administración en lugar del menú de estudiante. *@
 
 <div class="ru-app">
-    <aside class="ru-sidebar @(menuAbierto ? "abierto" : "")">
-        <NavMenu />
-    </aside>
+    <AuthorizeView Roles="@Roles.Administrador">
+        <Authorized>
+            <aside class="ru-sidebar admin @(menuAbierto ? "abierto" : "")">
+                <AdminNavMenu />
+            </aside>
+        </Authorized>
+        <NotAuthorized>
+            <aside class="ru-sidebar @(menuAbierto ? "abierto" : "")">
+                <NavMenu />
+            </aside>
+        </NotAuthorized>
+    </AuthorizeView>
     @if (menuAbierto)
     {
         <div class="ru-overlay" @onclick="() => menuAbierto = false"></div>
@@ -28,12 +39,17 @@
             </div>
 
             <div class="ms-auto d-flex align-items-center gap-1">
-                <NavLink class="btn btn-primary btn-sm d-none d-md-inline-flex align-items-center gap-1 me-2" href="mis-anuncios/nuevo">
-                    <i class="bi bi-plus-lg"></i> Publicar
-                </NavLink>
-                <NavLink class="ru-icon-btn" href="mensajes" title="Mensajes">
-                    <i class="bi bi-chat-dots"></i>
-                </NavLink>
+                @* "Publicar" y "Mensajes" son acciones de estudiante: el administrador no las ve. *@
+                <AuthorizeView Roles="@Roles.Administrador">
+                    <NotAuthorized>
+                        <NavLink class="btn btn-primary btn-sm d-none d-md-inline-flex align-items-center gap-1 me-2" href="mis-anuncios/nuevo">
+                            <i class="bi bi-plus-lg"></i> Publicar
+                        </NavLink>
+                        <NavLink class="ru-icon-btn" href="mensajes" title="Mensajes">
+                            <i class="bi bi-chat-dots"></i>
+                        </NavLink>
+                    </NotAuthorized>
+                </AuthorizeView>
                 <AuthorizeView>
                     <Authorized>
                         <CampanaNotificaciones />

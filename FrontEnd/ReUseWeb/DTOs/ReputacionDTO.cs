@@ -12,4 +12,7 @@ public class ReputacionDTO
     public int TransaccionesCompletadas { get; set; }
     public double CalificacionPromedio { get; set; }
     public int SancionesRecientes { get; set; }
+    /// <summary>L12-07: umbral de RF-13 que aplica el backend (4 sanciones en 90 días).</summary>
+    public int SancionesParaSuspender { get; set; } = 4;
+    public int DiasVentanaSanciones { get; set; } = 90;
 }

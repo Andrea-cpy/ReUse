@@ -59,7 +59,7 @@ else
                     @if (o.Estado == "PENDIENTE" && anuncio.Estado == "DISPONIBLE")
                     {
                         <div class="d-flex gap-2">
-                            <button class="btn btn-outline-danger btn-sm" disabled="@Procesando" @onclick="() => Rechazar(o)">Rechazar</button>
+                            <button class="btn btn-outline-danger btn-sm" disabled="@Procesando" @onclick="() => PedirRechazar(o)">Rechazar</button>
                             <button class="btn btn-outline-primary btn-sm" disabled="@Procesando" @onclick="() => AbrirContraoferta(o)">Contraofertar</button>
                             <button class="btn btn-primary btn-sm" disabled="@Procesando" @onclick="() => { seleccionada = o; mostrarAceptar = true; }">Aceptar</button>
                         </div>
@@ -80,7 +80,7 @@ else
     }
 }
 
-<ModalConfirmacion @bind-Visible="mostrarAceptar" Titulo="Aceptar oferta" TextoConfirmar="Aceptar oferta" OnConfirmar="Aceptar">
+<ModalConfirmacion @bind-Visible="mostrarAceptar" Titulo="Aceptar oferta" TextoConfirmar="Sí, aceptar" OnConfirmar="Aceptar">
     <p class="mb-0">Aceptarás la oferta de <strong>@(seleccionada?.NombreComprador)</strong> por
         <strong>@Formato.Soles(seleccionada?.MontoPropuesto ?? 0)</strong>. Se abrirá la transacción para coordinar la entrega.</p>
 </ModalConfirmacion>
@@ -95,7 +95,12 @@ else
     </div>
 </ModalConfirmacion>
 
+@* L12-03: confirmación de las acciones que afectan a otra persona o no se pueden deshacer *@
+<ModalConfirmacion @bind-Visible="confirmacion.Visible" Titulo="@confirmacion.Titulo" Mensaje="@confirmacion.Mensaje"
+                   TextoConfirmar="@confirmacion.TextoConfirmar" ClaseBoton="@confirmacion.ClaseBoton" OnConfirmar="confirmacion.Ejecutar" />
+
 @code {
+    private readonly Confirmacion confirmacion = new();
     [Parameter] public int Id { get; set; }
 
     private AnuncioDTO? anuncio;
@@ -115,7 +120,7 @@ else
         string? exito = Exito;
         await Ejecutar(async () =>
         {
-            AnuncioDTO? a = await AnuncioService.Obtener(Id);
+            AnuncioDTO? a = await AnuncioService.Obtener(Id, idUsuario);
             if (a is null || a.IdVendedor != idUsuario)
             {
                 anuncio = null;
@@ -137,6 +142,10 @@ else
             Nav.NavigateTo($"transacciones/{creada.IdTransaccion}");
         }
     }
+
+    private void PedirRechazar(OfertaDTO o) => confirmacion.Pedir("Rechazar oferta",
+        $"¿Rechazar la oferta de {o.NombreComprador} por {Formato.Soles(o.MontoPropuesto)}? Se le avisará y esta acción no se puede deshacer.",
+        "Sí, rechazar", () => Rechazar(o));
 
     private async Task Rechazar(OfertaDTO oferta)
     {

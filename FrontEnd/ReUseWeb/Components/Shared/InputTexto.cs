@@ -45,6 +45,12 @@ public class AreaTexto : InputTextArea
 /// <summary>InputNumber que valida mientras se escribe (ver <see cref="InputTexto"/>).</summary>
 public class InputNumero<TValue> : InputNumber<TValue>
 {
+    /// <summary>C12: el mensaje por defecto de Blazor ("The {0} field must be a number.") está en inglés.</summary>
+    public InputNumero()
+    {
+        ParsingErrorMessage = "Ingresa un número válido.";
+    }
+
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         builder.OpenElement(0, "input");

@@ -11,7 +11,16 @@
 
 @if (!string.IsNullOrEmpty(Error))
 {
-    <div class="alert alert-danger d-flex gap-2"><i class="bi bi-exclamation-triangle-fill mt-1"></i><div>@Error</div></div>
+    <div class="alert alert-danger d-flex gap-2"><i class="bi bi-exclamation-triangle-fill mt-1"></i>
+        <div>
+            @Error
+            @if (Suspendida && !string.IsNullOrWhiteSpace(CorreoSoporte))
+            {
+                @* L12-04: canal de contacto (Soporte:Correo en appsettings.json) *@
+                <span> Comunícate con el administrador al correo <a class="alert-link" href="@($"mailto:{CorreoSoporte}")">@CorreoSoporte</a>.</span>
+            }
+        </div>
+    </div>
 }
 @if (Registrado)
 {
@@ -28,7 +37,7 @@
 
 <div class="ru-separador"><span>o con tu correo y contraseña</span></div>
 
-<form method="post" action="cuenta/login">
+<form method="post" action="cuenta/login" novalidate>
     <AntiforgeryToken />
     <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
     <div class="mb-3">
@@ -82,6 +91,13 @@
 
     [SupplyParameterFromQuery]
     public bool Registrado { get; set; }
+
+    /// <summary>L12-04: el error es de una cuenta suspendida (se agrega el correo de soporte).</summary>
+    [SupplyParameterFromQuery]
+    public bool Suspendida { get; set; }
+
+    [Inject] private IConfiguration Configuracion { get; set; } = default!;
+    private string? CorreoSoporte => Configuracion["Soporte:Correo"];
 
     private bool verContrasena;
     private string correo = "";

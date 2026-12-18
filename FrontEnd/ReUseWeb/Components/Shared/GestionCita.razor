@@ -1,0 +1,234 @@
+@inject ICitaService CitaService
+@inject IPuntoEntregaService PuntoEntregaService
+
+@* L12-02: reprogramar o cancelar una cita PROPUESTA o CONFIRMADA cuya fecha no pasó.
+   Se usa en el detalle de la transacción (con botones) y en el menú "Gestionar" del chat (sin botones,
+   abriendo los modales con AbrirReprogramar / AbrirCancelar). Cancelar la cita NO cancela la transacción. *@
+
+@if (MostrarBotones && SePuedeCambiar(Cita))
+{
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-primary" disabled="@Deshabilitado" @onclick="() => AbrirReprogramar(Cita!)">
+            <i class="bi bi-calendar2-week me-1"></i> Reprogramar cita
+        </button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@Deshabilitado" @onclick="() => AbrirCancelar(Cita!)">
+            <i class="bi bi-calendar-x me-1"></i> Cancelar solo la cita
+        </button>
+    </div>
+}
+
+@if (modo != Modo.Ninguno && citaElegida is not null)
+{
+    <div class="ru-modal-fondo" @onclick="Cerrar">
+        <div class="ru-modal" @onclick:stopPropagation="true" role="dialog" aria-modal="true">
+            <div class="ru-modal-header">
+                <h2 class="h5 mb-0">@(modo == Modo.Reprogramar ? "Reprogramar la cita" : "Cancelar la cita")</h2>
+                <button type="button" class="btn-close" aria-label="Cerrar" disabled="@procesando" @onclick="Cerrar"></button>
+            </div>
+            <div class="ru-modal-body">
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="alert alert-danger py-2 small" role="alert">@error</div>
+                }
+                <p class="small-muted">
+                    Cita actual: @citaElegida.NombrePuntoEntrega, el @Formato.FechaHora(citaElegida.FechaHora).
+                </p>
+
+                @if (modo == Modo.Reprogramar)
+                {
+                    <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
+                    <div class="mb-3">
+                        <label class="form-label requerido" for="reprog-punto">Punto de entrega</label>
+                        <select id="reprog-punto" class="form-select" @bind="idPunto">
+                            <option value="0">Selecciona…</option>
+                            @foreach (PuntoEntregaDTO p in puntos)
+                            {
+                                <option value="@p.IdPuntoEntrega">@p.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label requerido" for="reprog-fecha">Fecha</label>
+                            <input id="reprog-fecha" type="date" class="form-control @(FechaPasada ? "is-invalid" : "")"
+                                   min="@HoraPeru.Hoy().ToString("yyyy-MM-dd")" @bind="fecha" @bind:event="oninput" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label requerido" for="reprog-hora">Hora</label>
+                            <input id="reprog-hora" type="time" class="form-control @(FechaPasada ? "is-invalid" : "")" @bind="hora" @bind:event="oninput" />
+                        </div>
+                        @if (FechaPasada)
+                        {
+                            <div class="col-12 mt-1"><span class="ru-error-campo">La nueva cita debe ser en una fecha y hora futuras.</span></div>
+                        }
+                    </div>
+                    <label class="form-label" for="reprog-motivo">Motivo (opcional)</label>
+                    <textarea id="reprog-motivo" class="form-control" rows="2" maxlength="300" @bind="motivoOtro"
+                              placeholder="Ej. Tengo un examen a esa hora."></textarea>
+                    <p class="small-muted mt-3 mb-0">
+                        La cita vuelve a quedar propuesta y ambos deben confirmarla otra vez.
+                        @(Contraparte) recibirá un aviso y un mensaje en el chat con el nuevo lugar, fecha y hora.
+                    </p>
+                }
+                else
+                {
+                    <p class="mb-2 requerido fw-semibold">¿Por qué cancelas la cita?</p>
+                    @foreach (string m in Motivos)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="motivo-cita" id="@($"motivo-{m}")"
+                                   checked="@(motivo == m)" @onchange="() => motivo = m" />
+                            <label class="form-check-label" for="@($"motivo-{m}")">@m</label>
+                        </div>
+                    }
+                    @if (motivo == MotivoOtro)
+                    {
+                        <textarea class="form-control mt-2" rows="2" maxlength="300" @bind="motivoOtro" @bind:event="oninput"
+                                  aria-label="Cuéntanos el motivo" placeholder="Cuéntanos el motivo"></textarea>
+                    }
+                    <div class="alert alert-light border small mt-3 mb-0">
+                        <i class="bi bi-info-circle me-1"></i> Solo se cancela la cita: la negociación sigue abierta y pueden proponer otra.
+                        Si la cita había reservado el anuncio, este vuelve a estar disponible. @(Contraparte) recibirá un aviso con el motivo.
+                    </div>
+                }
+            </div>
+            <div class="ru-modal-footer">
+                <button type="button" class="btn btn-light" disabled="@procesando" @onclick="Cerrar">Volver</button>
+                @if (modo == Modo.Reprogramar)
+                {
+                    <button type="button" class="btn btn-primary" disabled="@(procesando || idPunto == 0 || FechaPasada)" @onclick="Reprogramar">
+                        @if (procesando) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                        @(procesando ? "Reprogramando…" : "Reprogramar")
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-danger" disabled="@(procesando || string.IsNullOrWhiteSpace(MotivoCancelacion))" @onclick="Cancelar">
+                        @if (procesando) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                        @(procesando ? "Cancelando…" : "Sí, cancelar la cita")
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Cita que se muestra con botones (detalle de la transacción).</summary>
+    [Parameter] public CitaEntregaDTO? Cita { get; set; }
+    [Parameter] public int IdUsuario { get; set; }
+    [Parameter] public string Contraparte { get; set; } = "La otra parte";
+    [Parameter] public bool MostrarBotones { get; set; } = true;
+    [Parameter] public bool Deshabilitado { get; set; }
+    /// <summary>Se llama con el mensaje de éxito después de reprogramar o cancelar.</summary>
+    [Parameter] public EventCallback<string> OnCambiado { get; set; }
+
+    private const string MotivoOtro = "Otro";
+    private static readonly string[] Motivos = ["No podré llegar", "Cambio de planes", MotivoOtro];
+
+    private enum Modo { Ninguno, Reprogramar, Cancelar }
+    private Modo modo;
+    private CitaEntregaDTO? citaElegida;
+    private List<PuntoEntregaDTO> puntos = [];
+    private int idPunto;
+    private DateOnly fecha;
+    private TimeOnly hora;
+    private string motivo = "";
+    private string motivoOtro = "";
+    private string? error;
+    private bool procesando;
+
+    private bool FechaPasada => fecha.ToDateTime(hora) <= HoraPeru.Ahora();
+    private string MotivoCancelacion => motivo == MotivoOtro ? motivoOtro.Trim() : motivo;
+
+    /// <summary>Una cita se puede cambiar si está propuesta o confirmada y su fecha no pasó (la BL lo vuelve a validar).</summary>
+    public static bool SePuedeCambiar(string? estado, string? fechaHora) =>
+        estado is "PROPUESTA" or "CONFIRMADA" && Formato.AFecha(fechaHora) is DateTime f && f > HoraPeru.Ahora();
+
+    public static bool SePuedeCambiar(CitaEntregaDTO? cita) => cita is not null && SePuedeCambiar(cita.Estado, cita.FechaHora);
+
+    public async Task AbrirReprogramar(CitaEntregaDTO cita)
+    {
+        Preparar(cita, Modo.Reprogramar);
+        idPunto = cita.IdPuntoEntrega;
+        DateTime actual = Formato.AFecha(cita.FechaHora) ?? HoraPeru.Hoy().AddDays(1).AddHours(12);
+        fecha = DateOnly.FromDateTime(actual);
+        hora = TimeOnly.FromDateTime(actual);
+        if (puntos.Count == 0)
+        {
+            try
+            {
+                puntos = (await PuntoEntregaService.Listar()).Where(p => p.Activo).ToList();
+            }
+            catch (ServicioException ex)
+            {
+                error = ex.Message;
+            }
+        }
+        if (puntos.All(p => p.IdPuntoEntrega != idPunto)) idPunto = 0;
+        StateHasChanged();
+    }
+
+    public void AbrirCancelar(CitaEntregaDTO cita)
+    {
+        Preparar(cita, Modo.Cancelar);
+        StateHasChanged();
+    }
+
+    private void Preparar(CitaEntregaDTO cita, Modo nuevo)
+    {
+        citaElegida = cita;
+        modo = nuevo;
+        motivo = "";
+        motivoOtro = "";
+        error = null;
+    }
+
+    private void Cerrar()
+    {
+        if (procesando) return;
+        modo = Modo.Ninguno;
+    }
+
+    private async Task Reprogramar()
+    {
+        if (procesando || citaElegida is null) return;
+        CambioCitaDTO cambio = new()
+        {
+            IdPuntoEntrega = idPunto,
+            FechaHora = Formato.AIso(fecha.ToDateTime(hora)),
+            Motivo = string.IsNullOrWhiteSpace(motivoOtro) ? null : motivoOtro.Trim()
+        };
+        await Enviar(() => CitaService.Reprogramar(citaElegida.IdCita, IdUsuario, cambio),
+            "Reprogramaste la cita. Ahora ambos deben confirmarla otra vez.");
+    }
+
+    private async Task Cancelar()
+    {
+        if (procesando || citaElegida is null) return;
+        string motivoFinal = MotivoCancelacion;
+        await Enviar(() => CitaService.CancelarCita(citaElegida.IdCita, IdUsuario, motivoFinal),
+            "Cancelaste la cita. La negociación sigue abierta: pueden proponer otra.");
+    }
+
+    private async Task Enviar(Func<Task<CitaEntregaDTO>> accion, string exito)
+    {
+        procesando = true;
+        error = null;
+        try
+        {
+            await accion();
+            procesando = false;
+            modo = Modo.Ninguno;
+            await OnCambiado.InvokeAsync(exito);
+        }
+        catch (ServicioException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+}

@@ -44,7 +44,7 @@ public class CategoriasResource {
     public Response findById(@PathParam("id") int id) throws BLException {
         CategoriaMaterial categoria = categoriaBL.findById(id);
         if (categoria == null) {
-            return Respuestas.noEncontrado("La categoria no existe o ya no esta disponible");
+            return Respuestas.noEncontrado("La categoría no existe o ya no está disponible");
         }
         return Response.ok(CategoriaMaterialMapper.toDTO(categoria)).build();
     }

@@ -17,12 +17,13 @@ public class ImagenProductoDAOImpl extends RegistroDAOImpl<ImagenProducto> imple
         if (imagen == null) {
             throw new IllegalArgumentException("La imagen no puede ser nula");
         }
-        String sql = "{call insertar_imagen_producto(?, ?, ?, ?, ?, ?, ?)}";
+        String sql = "{call insertar_imagen_producto(?, ?, ?, ?, ?, ?, ?, ?)}";
         Connection conn = abrirConexion();
         try (CallableStatement cmd = conn.prepareCall(sql)) {
             cmd.setString("p_url", imagen.getUrl());
             cmd.setLong("p_peso_bytes", imagen.getPesoBytes());
             cmd.setString("p_formato", imagen.getFormato());
+            cmd.setInt("p_orden", imagen.getOrden());
             cmd.setInt("p_id_anuncio", imagen.getAnuncio().getIdAnuncio());
             cmd.setBoolean("p_activo", imagen.isActivo());
             cmd.setString("p_usuario_creacion", usuarioAuditoria(imagen.getUsuarioCreacion()));
@@ -40,13 +41,14 @@ public class ImagenProductoDAOImpl extends RegistroDAOImpl<ImagenProducto> imple
         if (imagen == null) {
             throw new IllegalArgumentException("La imagen no puede ser nula");
         }
-        String sql = "{call modificar_imagen_producto(?, ?, ?, ?, ?, ?, ?, ?)}";
+        String sql = "{call modificar_imagen_producto(?, ?, ?, ?, ?, ?, ?, ?, ?)}";
         Connection conn = abrirConexion();
         try (CallableStatement cmd = conn.prepareCall(sql)) {
             cmd.setInt("p_id", imagen.getIdImagen());
             cmd.setString("p_url", imagen.getUrl());
             cmd.setLong("p_peso_bytes", imagen.getPesoBytes());
             cmd.setString("p_formato", imagen.getFormato());
+            cmd.setInt("p_orden", imagen.getOrden());
             cmd.setInt("p_id_anuncio", imagen.getAnuncio().getIdAnuncio());
             cmd.setBoolean("p_activo", imagen.isActivo());
             cmd.setString("p_usuario_modificacion", usuarioAuditoria(imagen.getUsuarioModificacion()));
@@ -141,6 +143,7 @@ public class ImagenProductoDAOImpl extends RegistroDAOImpl<ImagenProducto> imple
         imagen.setUrl(rs.getString("url"));
         imagen.setPesoBytes(rs.getLong("peso_bytes"));
         imagen.setFormato(rs.getString("formato"));
+        imagen.setOrden(rs.getInt("orden"));
         imagen.setAnuncio(mapearAnuncioReferencia(rs));
         return imagen;
     }

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>pe.edu.pucp.reuse</groupId>
+        <artifactId>ReUse</artifactId>
+        <version>1.0</version>
+    </parent>
+
+    <!-- C07: reportes PDF con JasperReports (estandar del curso, sesion 22). Un servlet por reporte;
+         la fuente de datos es un procedimiento almacenado llamado desde el .jrxml con la conexion de DBManager.
+         Se despliega en GlassFish 8 junto a reuse-rest. -->
+    <artifactId>reuse-reportes</artifactId>
+    <name>reuse-reportes</name>
+    <packaging>war</packaging>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <jasperreports.version>7.0.6</jasperreports.version>
+    </properties>
+
+    <dependencies>
+        <!-- DBManager (conexion del reporte) y los DAO para el nombre del administrador y de la facultad. -->
+        <dependency>
+            <groupId>pe.edu.pucp.reuse</groupId>
+            <artifactId>reuse-accesodatos</artifactId>
+            <version>1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>pe.edu.pucp.reuse</groupId>
+            <artifactId>reuse-dbmanager</artifactId>
+            <version>1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.1.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports</artifactId>
+            <version>${jasperreports.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports-pdf</artifactId>
+            <version>${jasperreports.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports-fonts</artifactId>
+            <version>${jasperreports.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>reuse-reportes</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.5.1</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>

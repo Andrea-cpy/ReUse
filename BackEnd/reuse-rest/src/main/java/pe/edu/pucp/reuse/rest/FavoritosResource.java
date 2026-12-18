@@ -37,7 +37,7 @@ public class FavoritosResource {
     @GET
     public Response listarPorUsuario(@QueryParam("usuario") int idUsuario) throws BLException {
         if (idUsuario <= 0) {
-            return Respuestas.solicitudInvalida("Debe indicar el usuario (?usuario=ID)");
+            return Respuestas.solicitudInvalida("Debe indicar el usuario");
         }
         return Response.ok(FavoritoMapper.toDTOs(favoritoBL.listarPorUsuario(idUsuario))).build();
     }

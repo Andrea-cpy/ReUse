@@ -1,12 +1,16 @@
-@* Ventana de confirmación hecha solo con Blazor (no requiere el JavaScript de Bootstrap) *@
+@* Ventana de confirmación hecha solo con Blazor (no requiere el JavaScript de Bootstrap).
+   L12-05: mientras se ejecuta OnConfirmar la ventana sigue abierta, el botón muestra un spinner y su
+   texto en curso ("Eliminando…"), y no acepta un segundo clic; al terminar se cierra.
+   P-04: es el único componente de confirmación. Al abrirse, «Cancelar» queda seleccionado (Enter no confirma
+   por accidente) y Escape la cierra. El botón de acción lleva el verbo ("Sí, eliminar"); rojo si es destructiva. *@
 
 @if (Visible)
 {
     <div class="ru-modal-fondo" @onclick="Cancelar">
-        <div class="ru-modal" @onclick:stopPropagation="true">
+        <div class="ru-modal" @onclick:stopPropagation="true" role="dialog" aria-modal="true" @onkeydown="Tecla">
             <div class="ru-modal-header">
                 <h2 class="h5 mb-0">@Titulo</h2>
-                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="Cancelar"></button>
+                <button type="button" class="btn-close" aria-label="Cerrar" disabled="@enCurso" @onclick="Cancelar"></button>
             </div>
             <div class="ru-modal-body">
                 @if (ChildContent is not null)
@@ -19,8 +23,21 @@
                 }
             </div>
             <div class="ru-modal-footer">
-                <button type="button" class="btn btn-light" @onclick="Cancelar">Cancelar</button>
-                <button type="button" class="btn @ClaseBoton" @onclick="Confirmar">@TextoConfirmar</button>
+                @if (MostrarCancelar)
+                {
+                    <button type="button" class="btn btn-light" disabled="@enCurso" @onclick="Cancelar" @ref="botonCancelar">@TextoCancelar</button>
+                }
+                <button type="button" class="btn @ClaseBoton" disabled="@(!PuedeConfirmar || enCurso)" @onclick="Confirmar" @ref="botonConfirmar">
+                    @if (enCurso)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        @(TextoProcesando ?? TextosProcesando.Para(TextoConfirmar))
+                    }
+                    else
+                    {
+                        @TextoConfirmar
+                    }
+                </button>
             </div>
         </div>
     </div>
@@ -32,15 +49,67 @@
     [Parameter] public string Titulo { get; set; } = "Confirmar";
     [Parameter] public string Mensaje { get; set; } = "¿Deseas continuar?";
     [Parameter] public string TextoConfirmar { get; set; } = "Confirmar";
+    /// <summary>L12-05: texto mientras se ejecuta la acción; si no se indica, se arma desde TextoConfirmar.</summary>
+    [Parameter] public string? TextoProcesando { get; set; }
+    [Parameter] public string TextoCancelar { get; set; } = "Cancelar";
+    /// <summary>False para avisos que solo tienen un botón (por ejemplo, "Reporte enviado").</summary>
+    [Parameter] public bool MostrarCancelar { get; set; } = true;
     [Parameter] public string ClaseBoton { get; set; } = "btn-primary";
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public EventCallback OnConfirmar { get; set; }
+    /// <summary>L12-04: false deshabilita el botón de confirmar (por ejemplo, mientras falte un motivo obligatorio).</summary>
+    [Parameter] public bool PuedeConfirmar { get; set; } = true;
 
-    private async Task Cancelar() => await VisibleChanged.InvokeAsync(false);
+    private bool enCurso;
+    private ElementReference botonCancelar;
+    private ElementReference botonConfirmar;
+    private bool estabaVisible;
+    private bool enfocar;
+
+    protected override void OnParametersSet()
+    {
+        // P-04: al abrirse, el foco va a «Cancelar» (o al único botón si no hay Cancelar).
+        if (Visible && !estabaVisible) enfocar = true;
+        estabaVisible = Visible;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!enfocar || !Visible) return;
+        enfocar = false;
+        try
+        {
+            await (MostrarCancelar ? botonCancelar : botonConfirmar).FocusAsync();
+        }
+        catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or InvalidOperationException)
+        {
+            // Si el navegador no responde, la ventana funciona igual sin el foco inicial.
+        }
+    }
+
+    private async Task Tecla(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") await Cancelar();
+    }
+
+    private async Task Cancelar()
+    {
+        if (enCurso) return;
+        await VisibleChanged.InvokeAsync(false);
+    }
 
     private async Task Confirmar()
     {
+        if (enCurso || !PuedeConfirmar) return;
+        enCurso = true;
+        try
+        {
+            await OnConfirmar.InvokeAsync();
+        }
+        finally
+        {
+            enCurso = false;
+        }
         await VisibleChanged.InvokeAsync(false);
-        await OnConfirmar.InvokeAsync();
     }
 }

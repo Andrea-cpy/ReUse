@@ -3,25 +3,35 @@
 @inject IOfertaService OfertaService
 @inject NavigationManager Nav
 
-@* RF-17 (vista del comprador): GET /ofertas?comprador=ID, retirar (DELETE) y responder contraofertas (PUT) *@
+@* RF-17 / C01: ofertas que recibo (GET /ofertas?vendedor=ID) y que hago (GET /ofertas?comprador=ID).
+   Recibidas: aceptar, rechazar y contraofertar (PUT /ofertas/{id}/...). Hechas: retirar (DELETE) y responder la contraoferta. *@
 
 <PageTitle>Mis ofertas · ReUse</PageTitle>
 
-<EncabezadoPagina Titulo="Mis ofertas" Subtitulo="Ofertas que hiciste a otros vendedores." />
+<EncabezadoPagina Titulo="Mis ofertas" Subtitulo="Ofertas que recibes por tus anuncios y ofertas que haces a otros vendedores." />
 
 <Alertas Error="@Error" Exito="@Exito" />
 
-<ul class="nav nav-pills mb-3 gap-1">
-    @foreach (string estado in pestanas)
+<ul class="nav nav-tabs mb-3">
+    @foreach ((string clave, string texto) in pestanas)
     {
         <li class="nav-item">
-            <button class="nav-link @(filtro == estado ? "active" : "")" @onclick="() => filtro = estado">
-                @(estado == "" ? "Todas" : Formato.Texto(estado))
-                <span class="badge text-bg-light ms-1">@ofertas.Count(o => estado == "" || o.Estado == estado)</span>
+            <button class="nav-link @(pestana == clave ? "active" : "")" @onclick="() => pestana = clave">
+                @texto <span class="badge text-bg-light ms-1">@DePestana(clave).Count()</span>
             </button>
         </li>
     }
 </ul>
+
+<div class="d-flex flex-wrap gap-1 mb-3">
+    @foreach (string estado in estados)
+    {
+        <button class="btn btn-sm @(filtro == estado ? "btn-primary" : "btn-light")" @onclick="() => filtro = estado">
+            @(estado == "" ? "Todos los estados" : Formato.Texto(estado))
+            <span class="badge text-bg-light ms-1">@DePestana(pestana).Count(f => estado == "" || f.Oferta.Estado == estado)</span>
+        </button>
+    }
+</div>
 
 <div class="ru-card">
     @if (cargando)
@@ -34,8 +44,12 @@
             <table class="table ru-table">
                 <thead>
                     <tr>
+                        @if (pestana == "TODAS")
+                        {
+                            <th>Tipo</th>
+                        }
                         <th>Anuncio</th>
-                        <th>Precio publicado</th>
+                        <th>@(pestana == "HECHAS" ? "Precio publicado" : "Comprador")</th>
                         <th>Monto</th>
                         <th>Estado</th>
                         <th>Fecha</th>
@@ -43,33 +57,71 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (OfertaDTO o in Visibles)
+                    @foreach (FilaOferta f in Visibles)
                     {
+                        OfertaDTO o = f.Oferta;
                         <tr>
+                            @if (pestana == "TODAS")
+                            {
+                                <td><span class="badge @(f.Recibida ? "text-bg-info" : "text-bg-secondary")">@(f.Recibida ? "Recibida" : "Hecha")</span></td>
+                            }
                             <td><NavLink class="fw-semibold text-body text-decoration-none" href="@($"anuncios/{o.IdAnuncio}")">@o.TituloAnuncio</NavLink></td>
-                            <td class="small-muted">@Formato.Soles(o.PrecioAnuncio)</td>
+                            <td class="small-muted">
+                                @if (pestana == "HECHAS")
+                                {
+                                    @Formato.Soles(o.PrecioAnuncio)
+                                }
+                                else if (f.Recibida)
+                                {
+                                    @(o.NombreComprador ?? "Comprador")
+                                }
+                                else
+                                {
+                                    <span>Tú · precio @Formato.Soles(o.PrecioAnuncio)</span>
+                                }
+                            </td>
                             <td class="fw-semibold">
                                 @Formato.Soles(o.MontoPropuesto)
                                 @if (o.Estado == "CONTRAOFERTADA")
                                 {
-                                    <div class="small text-warning-emphasis fw-normal">Contraoferta del vendedor</div>
+                                    <div class="small text-warning-emphasis fw-normal">@(f.Recibida ? "Tu contraoferta" : "Contraoferta del vendedor")</div>
                                 }
                             </td>
                             <td><BadgeEstado Estado="@o.Estado" /></td>
                             <td class="small-muted">@Formato.FechaHora(o.Fecha)</td>
                             <td class="text-end text-nowrap">
-                                @switch (o.Estado)
+                                @if (f.Recibida)
                                 {
-                                    case "PENDIENTE":
-                                        <button class="btn btn-light btn-sm text-danger" @onclick="() => { seleccionada = o; mostrarRetirar = true; }">Retirar</button>
-                                        break;
-                                    case "CONTRAOFERTADA":
-                                        <button class="btn btn-outline-danger btn-sm me-1" disabled="@Procesando" @onclick="() => RechazarContraoferta(o)">Rechazar</button>
-                                        <button class="btn btn-primary btn-sm" disabled="@Procesando" @onclick="() => { seleccionada = o; mostrarAceptar = true; }">Aceptar</button>
-                                        break;
-                                    case "ACEPTADA":
-                                        <NavLink class="btn btn-outline-primary btn-sm" href="transacciones">Ver transacciones</NavLink>
-                                        break;
+                                    @switch (o.Estado)
+                                    {
+                                        case "PENDIENTE":
+                                            <button class="btn btn-outline-danger btn-sm me-1" disabled="@Procesando" @onclick="() => PedirRechazar(o)">Rechazar</button>
+                                            <button class="btn btn-outline-primary btn-sm me-1" disabled="@Procesando" @onclick="() => AbrirContraoferta(o)">Contraofertar</button>
+                                            <button class="btn btn-primary btn-sm" disabled="@Procesando" @onclick="() => { seleccionada = o; mostrarAceptar = true; }">Aceptar</button>
+                                            break;
+                                        case "CONTRAOFERTADA":
+                                            <span class="small-muted">Esperando la respuesta del comprador</span>
+                                            break;
+                                        case "ACEPTADA":
+                                            <NavLink class="btn btn-outline-primary btn-sm" href="transacciones">Ver transacciones</NavLink>
+                                            break;
+                                    }
+                                }
+                                else
+                                {
+                                    @switch (o.Estado)
+                                    {
+                                        case "PENDIENTE":
+                                            <button class="btn btn-light btn-sm text-danger" @onclick="() => { seleccionada = o; mostrarRetirar = true; }">Retirar</button>
+                                            break;
+                                        case "CONTRAOFERTADA":
+                                            <button class="btn btn-outline-danger btn-sm me-1" disabled="@Procesando" @onclick="() => PedirRechazarContraoferta(o)">Rechazar</button>
+                                            <button class="btn btn-primary btn-sm" disabled="@Procesando" @onclick="() => { seleccionada = o; mostrarAceptarContraoferta = true; }">Aceptar</button>
+                                            break;
+                                        case "ACEPTADA":
+                                            <NavLink class="btn btn-outline-primary btn-sm" href="transacciones">Ver transacciones</NavLink>
+                                            break;
+                                    }
                                 }
                             </td>
                         </tr>
@@ -80,32 +132,71 @@
     }
     else
     {
-        <EstadoVacio Icono="bi-cash-coin" Titulo="No tienes ofertas en este estado" Mensaje="Explora el catálogo y propón un precio al vendedor.">
+        <EstadoVacio Icono="bi-cash-coin" Titulo="No hay ofertas en esta vista" Mensaje="Explora el catálogo y propón un precio al vendedor, o espera ofertas por tus anuncios.">
             <NavLink class="btn btn-primary" href="">Ir al catálogo</NavLink>
         </EstadoVacio>
     }
 </div>
 
-<ModalConfirmacion @bind-Visible="mostrarRetirar" Titulo="Retirar oferta" TextoConfirmar="Retirar" ClaseBoton="btn-danger"
-                   Mensaje="@($"¿Retirar tu oferta por «{seleccionada?.TituloAnuncio}»?")" OnConfirmar="Retirar" />
+@* ---------- Ofertas recibidas (como en OfertasRecibidas.razor) ---------- *@
+<ModalConfirmacion @bind-Visible="mostrarAceptar" Titulo="Aceptar oferta" TextoConfirmar="Sí, aceptar" OnConfirmar="Aceptar">
+    <p class="mb-0">Aceptarás la oferta de <strong>@(seleccionada?.NombreComprador)</strong> por
+        <strong>@Formato.Soles(seleccionada?.MontoPropuesto ?? 0)</strong>. Se abrirá la transacción y el chat para coordinar la entrega.</p>
+</ModalConfirmacion>
 
-<ModalConfirmacion @bind-Visible="mostrarAceptar" Titulo="Aceptar contraoferta" TextoConfirmar="Aceptar" OnConfirmar="AceptarContraoferta">
+<ModalConfirmacion @bind-Visible="mostrarContraoferta" Titulo="Contraofertar" TextoConfirmar="Enviar contraoferta" OnConfirmar="Contraofertar">
+    <p class="small-muted">El comprador ofreció <strong>@Formato.Soles(seleccionada?.MontoPropuesto ?? 0)</strong>.
+        Tu contraoferta debe ser mayor que eso y no superar el precio publicado.</p>
+    <label class="form-label" for="contraoferta">Nuevo monto</label>
+    <div class="input-group">
+        <span class="input-group-text">S/</span>
+        <input id="contraoferta" type="number" class="form-control" min="0" step="0.50" @bind="montoContraoferta" />
+    </div>
+</ModalConfirmacion>
+
+@* ---------- Ofertas hechas ---------- *@
+<ModalConfirmacion @bind-Visible="mostrarRetirar" Titulo="Retirar oferta" TextoConfirmar="Sí, retirar" ClaseBoton="btn-danger"
+                   Mensaje="@($"¿Retirar tu oferta por «{seleccionada?.TituloAnuncio}»? El vendedor ya no la verá y esta acción no se puede deshacer.")" OnConfirmar="Retirar" />
+
+<ModalConfirmacion @bind-Visible="mostrarAceptarContraoferta" Titulo="Aceptar contraoferta" TextoConfirmar="Sí, aceptar" OnConfirmar="AceptarContraoferta">
     <p class="mb-0">Aceptarás pagar <strong>@Formato.Soles(seleccionada?.MontoPropuesto ?? 0)</strong> por «@(seleccionada?.TituloAnuncio)».
         Se abrirá la transacción para coordinar la entrega.</p>
 </ModalConfirmacion>
 
+@* L12-03: confirmación de las acciones que afectan a otra persona o no se pueden deshacer *@
+<ModalConfirmacion @bind-Visible="confirmacion.Visible" Titulo="@confirmacion.Titulo" Mensaje="@confirmacion.Mensaje"
+                   TextoConfirmar="@confirmacion.TextoConfirmar" ClaseBoton="@confirmacion.ClaseBoton" OnConfirmar="confirmacion.Ejecutar" />
+
 @code {
-    private readonly string[] pestanas = { "", "PENDIENTE", "CONTRAOFERTADA", "ACEPTADA", "RECHAZADA" };
+    private readonly Confirmacion confirmacion = new();
+    private readonly (string Clave, string Texto)[] pestanas = [("RECIBIDAS", "Recibidas"), ("HECHAS", "Hechas"), ("TODAS", "Todas")];
+    private readonly string[] estados = { "", "PENDIENTE", "CONTRAOFERTADA", "ACEPTADA", "RECHAZADA" };
+    private string pestana = "RECIBIDAS";
     private string filtro = "";
-    private List<OfertaDTO> ofertas = [];
+    private List<OfertaDTO> recibidas = [];
+    private List<OfertaDTO> hechas = [];
     private OfertaDTO? seleccionada;
-    private bool mostrarRetirar;
+    private decimal montoContraoferta;
     private bool mostrarAceptar;
+    private bool mostrarContraoferta;
+    private bool mostrarRetirar;
+    private bool mostrarAceptarContraoferta;
     private bool cargando = true;
     private int idUsuario;
 
-    private IEnumerable<OfertaDTO> Visibles =>
-        ofertas.Where(o => filtro == "" || o.Estado == filtro).OrderByDescending(o => o.Fecha);
+    private record FilaOferta(OfertaDTO Oferta, bool Recibida);
+
+    // "Todas" mezcla recibidas y hechas; siempre de la más reciente a la más antigua.
+    private IEnumerable<FilaOferta> DePestana(string clave) => clave switch
+    {
+        "RECIBIDAS" => recibidas.Select(o => new FilaOferta(o, true)),
+        "HECHAS" => hechas.Select(o => new FilaOferta(o, false)),
+        _ => recibidas.Select(o => new FilaOferta(o, true)).Concat(hechas.Select(o => new FilaOferta(o, false)))
+    };
+
+    private IEnumerable<FilaOferta> Visibles => DePestana(pestana)
+        .Where(f => filtro == "" || f.Oferta.Estado == filtro)
+        .OrderByDescending(f => Formato.AFecha(f.Oferta.Fecha) ?? DateTime.MinValue);
 
     protected override async Task OnInitializedAsync()
     {
@@ -117,11 +208,56 @@
     {
         cargando = true;
         string? exito = Exito;
-        await Ejecutar(async () => ofertas = await OfertaService.ListarPorComprador(idUsuario));
+        await Ejecutar(async () =>
+        {
+            recibidas = await OfertaService.ListarPorVendedor(idUsuario);
+            hechas = await OfertaService.ListarPorComprador(idUsuario);
+        });
         Exito ??= exito;
         cargando = false;
     }
 
+    // ---------- Recibidas ----------
+    private async Task Aceptar()
+    {
+        if (seleccionada is null) return;
+        TransaccionCreadaDTO? creada = null;
+        if (await Ejecutar(async () => creada = await OfertaService.Aceptar(seleccionada.IdOferta)) && creada is not null)
+        {
+            Nav.NavigateTo($"transacciones/{creada.IdTransaccion}");
+        }
+    }
+
+    private void PedirRechazar(OfertaDTO o) => confirmacion.Pedir("Rechazar oferta",
+        $"¿Rechazar la oferta de {o.NombreComprador} por «{o.TituloAnuncio}»? Se le avisará y esta acción no se puede deshacer.",
+        "Sí, rechazar", () => Rechazar(o));
+
+    private void PedirRechazarContraoferta(OfertaDTO o) => confirmacion.Pedir("Rechazar contraoferta",
+        $"¿Rechazar la contraoferta por «{o.TituloAnuncio}»? Se avisará al vendedor y esta acción no se puede deshacer.",
+        "Sí, rechazar", () => RechazarContraoferta(o));
+
+    private async Task Rechazar(OfertaDTO oferta)
+    {
+        if (await Ejecutar(() => OfertaService.Rechazar(oferta.IdOferta), "Oferta rechazada."))
+            await Cargar();
+    }
+
+    private void AbrirContraoferta(OfertaDTO oferta)
+    {
+        seleccionada = oferta;
+        montoContraoferta = oferta.PrecioAnuncio;
+        mostrarContraoferta = true;
+    }
+
+    private async Task Contraofertar()
+    {
+        if (seleccionada is null) return;
+        if (await Ejecutar(() => OfertaService.Contraofertar(seleccionada.IdOferta, montoContraoferta),
+                $"Contraoferta de {Formato.Soles(montoContraoferta)} enviada."))
+            await Cargar();
+    }
+
+    // ---------- Hechas ----------
     private async Task Retirar()
     {
         if (seleccionada is null) return;

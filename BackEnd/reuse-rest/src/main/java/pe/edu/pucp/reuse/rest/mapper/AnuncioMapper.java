@@ -22,6 +22,7 @@ public final class AnuncioMapper {
         dto.setCondicion(anuncio.getCondicion() == null ? null : anuncio.getCondicion().name());
         dto.setEstado(anuncio.getEstado() == null ? null : anuncio.getEstado().name());
         dto.setFechaPublicacion(Fechas.aTexto(anuncio.getFechaPublicacion()));
+        dto.setEnRevision(anuncio.isEnRevision());
         if (anuncio.getVendedor() != null) {
             dto.setIdVendedor(anuncio.getVendedor().getIdUsuario());
             dto.setNombreVendedor(UsuarioMapper.nombre(anuncio.getVendedor()));

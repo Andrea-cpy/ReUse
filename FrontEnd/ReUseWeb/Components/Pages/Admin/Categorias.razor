@@ -3,7 +3,7 @@
 @inject ICategoriaService CategoriaService
 
 @* RF-06: categorías → GET /categorias y DELETE /categorias/{id}.
-   La eliminación es lógica (activo = 0) y CategoriaMaterialBL la rechaza si la categoría tiene materiales. *@
+   La eliminación es lógica (activo = 0) e incluye sus materiales (C02); CategoriaMaterialBL la rechaza si alguno tiene anuncios. *@
 
 <PageTitle>Categorías · Admin ReUse</PageTitle>
 
@@ -51,9 +51,9 @@
     }
 </div>
 
-<ModalConfirmacion @bind-Visible="mostrarEliminar" Titulo="Eliminar categoría" TextoConfirmar="Eliminar" ClaseBoton="btn-danger" OnConfirmar="Eliminar">
-    <p class="mb-2">¿Eliminar la categoría «<strong>@(aEliminar?.Nombre)</strong>»?</p>
-    <p class="small-muted mb-0">Dejará de estar disponible para nuevas publicaciones. No se puede eliminar si tiene materiales asociados.</p>
+<ModalConfirmacion @bind-Visible="mostrarEliminar" Titulo="Eliminar categoría" TextoConfirmar="Sí, eliminar" ClaseBoton="btn-danger" OnConfirmar="Eliminar">
+    <p class="mb-2">¿Eliminar la categoría «<strong>@(aEliminar?.Nombre)</strong>»? Esta acción no se puede deshacer.</p>
+    <p class="small-muted mb-0">Dejará de estar disponible para nuevas publicaciones y también se eliminarán sus materiales académicos. No se puede eliminar si alguno de ellos tiene anuncios activos.</p>
 </ModalConfirmacion>
 
 @code {

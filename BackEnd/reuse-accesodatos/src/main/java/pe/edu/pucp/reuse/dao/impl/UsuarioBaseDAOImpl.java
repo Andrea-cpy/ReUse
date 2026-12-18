@@ -90,6 +90,8 @@ public abstract class UsuarioBaseDAOImpl<T extends UsuarioPUCP> extends Registro
         usuario.setContrasena(rs.getString("contrasena"));
         usuario.setVerificado(rs.getBoolean("verificado"));
         usuario.setEstadoCuenta(EstadoCuenta.valueOf(rs.getString("estado_cuenta")));
+        usuario.setMotivoSuspension(rs.getString("motivo_suspension"));
+        usuario.setFechaSuspension(leerFechaHora(rs, "fecha_suspension"));
         usuario.setReputacionVendedor(rs.getDouble("reputacion_vendedor"));
         usuario.setReputacionComprador(rs.getDouble("reputacion_comprador"));
         usuario.setContadorReportes(rs.getInt("contador_reportes"));

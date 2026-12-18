@@ -1,0 +1,51 @@
+@* L12-05: botón que llama al backend fuera de un formulario. Mientras la acción está en curso se
+   deshabilita, muestra un spinner y cambia su texto (Eliminar → Eliminando…), y no acepta un segundo clic.
+   Uso: <BotonAccion Texto="Eliminar" TextoProcesando="Eliminando…" Clase="btn-danger" OnClick="Eliminar" /> *@
+
+<button type="button" class="btn @Clase" title="@Titulo" aria-label="@(SoloIcono ? Texto : null)"
+        disabled="@(EnCurso || Deshabilitado || Procesando)" @onclick="Ejecutar">
+    @if (EnCurso)
+    {
+        <span class="spinner-border spinner-border-sm @(SoloIcono ? "" : "me-1")" aria-hidden="true"></span>
+    }
+    else if (!string.IsNullOrEmpty(Icono))
+    {
+        <i class="bi @Icono @(SoloIcono ? "" : "me-1")"></i>
+    }
+    @if (!SoloIcono)
+    {
+        @(EnCurso ? TextoProcesando ?? TextosProcesando.Para(Texto) : Texto)
+    }
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Texto { get; set; } = "";
+    /// <summary>Texto mientras la acción está en curso ("Guardando…").</summary>
+    [Parameter] public string? TextoProcesando { get; set; }
+    [Parameter] public string Clase { get; set; } = "btn-primary";
+    [Parameter] public string? Icono { get; set; }
+    [Parameter] public string? Titulo { get; set; }
+    /// <summary>Muestra solo el ícono (el texto queda como etiqueta accesible).</summary>
+    [Parameter] public bool SoloIcono { get; set; }
+    [Parameter] public bool Deshabilitado { get; set; }
+    /// <summary>Procesando de la página: también deshabilita el botón mientras otra acción está en curso.</summary>
+    [Parameter] public bool Procesando { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private bool propio;
+    private bool EnCurso => propio;
+
+    private async Task Ejecutar()
+    {
+        if (propio || Procesando) return;
+        propio = true;
+        try
+        {
+            await OnClick.InvokeAsync();
+        }
+        finally
+        {
+            propio = false;
+        }
+    }
+}

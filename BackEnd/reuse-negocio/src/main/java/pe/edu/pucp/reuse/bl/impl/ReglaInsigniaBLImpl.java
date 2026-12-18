@@ -65,7 +65,7 @@ public class ReglaInsigniaBLImpl extends BaseBLImpl implements ReglaInsigniaBL {
         try {
             return reglaDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las reglas de insignias", e);
+            throw new BLException("No se pudieron listar las reglas de insignias", e);
         }
     }
 
@@ -74,7 +74,7 @@ public class ReglaInsigniaBLImpl extends BaseBLImpl implements ReglaInsigniaBL {
         try {
             return reglaDAO.listarPorInsignia(idInsignia);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las reglas de la insignia", e);
+            throw new BLException("No se pudieron listar las reglas de la insignia", e);
         }
     }
 
@@ -84,13 +84,13 @@ public class ReglaInsigniaBLImpl extends BaseBLImpl implements ReglaInsigniaBL {
             throw new BLException("La regla no puede ser nula");
         }
         if (regla.getTipoMetrica() == null || regla.getOperador() == null) {
-            throw new BLException("La regla debe indicar la metrica y el operador");
+            throw new BLException("La regla debe indicar la métrica y el operador");
         }
         if (regla.getValorObjetivo() < 0) {
             throw new BLException("El valor objetivo de la regla no puede ser negativo");
         }
         if (regla.getTipoMetrica() == TipoMetricaInsignia.CALIFICACION_PROMEDIO && regla.getValorObjetivo() > 5) {
-            throw new BLException("La calificacion promedio objetivo no puede ser mayor que 5");
+            throw new BLException("La calificación promedio objetivo no puede ser mayor que 5");
         }
     }
 
@@ -101,7 +101,7 @@ public class ReglaInsigniaBLImpl extends BaseBLImpl implements ReglaInsigniaBL {
         try {
             Insignia insignia = insigniaDAO.findById(regla.getInsignia().getIdInsignia());
             if (insignia == null || !insignia.isActivo()) {
-                throw new BLException("La insignia no existe o ya no esta disponible");
+                throw new BLException("La insignia no existe o ya no está disponible");
             }
         } catch (SQLException e) {
             throw new BLException("No se pudo verificar la insignia", e);
@@ -110,7 +110,7 @@ public class ReglaInsigniaBLImpl extends BaseBLImpl implements ReglaInsigniaBL {
 
     private void validarExiste(int idRegla) throws BLException {
         if (findById(idRegla) == null) {
-            throw new BLException("La regla no existe o ya no esta disponible");
+            throw new BLException("La regla no existe o ya no está disponible");
         }
     }
 }

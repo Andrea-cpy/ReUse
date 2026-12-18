@@ -1,72 +1,129 @@
 @page "/admin/materiales/nuevo"
 @page "/admin/materiales/{Id:int}/editar"
+@inherits PaginaBase
+@inject IAcademicoService AcademicoService
+@inject ICategoriaService CategoriaService
 @inject NavigationManager Nav
+
+@* C02: registrar (POST /materiales) y modificar (PUT /materiales/{id}) un material con su categoría y carreras *@
 
 <PageTitle>@(Id.HasValue ? "Editar" : "Nuevo") material · Admin ReUse</PageTitle>
 
 <EncabezadoPagina Titulo="@(Id.HasValue ? "Editar material académico" : "Nuevo material académico")"
                   Volver="admin/materiales" TextoVolver="Volver a materiales" />
 
-<EditForm Model="modelo" OnSubmit="@(() => Nav.NavigateTo("admin/materiales"))" FormName="material">
-    <div class="row g-4">
-        <div class="col-lg-6">
-            <div class="ru-card ru-card-body">
-                <div class="mb-3">
-                    <label class="form-label" for="titulo">Título</label>
-                    <InputText id="titulo" class="form-control" @bind-Value="modelo.Titulo" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label" for="categoria">Categoría</label>
-                    <InputSelect id="categoria" class="form-select" @bind-Value="modelo.Categoria">
-                        <option value="">Selecciona…</option>
-                        @foreach (var c in DatosDemo.Categorias.Where(c => c.Activa))
-                        {
-                            <option value="@c.Nombre">@c.Nombre</option>
-                        }
-                    </InputSelect>
-                </div>
-                <div class="d-flex justify-content-end gap-2 mt-4">
-                    <NavLink class="btn btn-light" href="admin/materiales">Cancelar</NavLink>
-                    <button type="submit" class="btn btn-primary">Guardar</button>
+<Alertas Error="@Error" />
+
+@if (cargando)
+{
+    <Cargando />
+}
+else
+{
+    <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="material" novalidate>
+        <DataAnnotationsValidator />
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="ru-card ru-card-body">
+                    <p class="ru-nota-requeridos mb-2">Campos obligatorios</p>
+                    <div class="mb-3">
+                        <label class="form-label requerido" for="titulo">Título</label>
+                        <InputTexto id="titulo" class="form-control" maxlength="200" @bind-Value="modelo.Titulo" />
+                        <ValidationMessage For="() => modelo.Titulo" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label requerido" for="categoria">Categoría</label>
+                        <InputSelect id="categoria" class="form-select" @bind-Value="modelo.IdCategoria">
+                            <option value="0">Selecciona…</option>
+                            @foreach (CategoriaMaterialDTO c in categorias)
+                            {
+                                <option value="@c.IdCategoria">@c.Nombre</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => modelo.IdCategoria" />
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <NavLink class="btn btn-light align-self-start" href="admin/materiales">Cancelar</NavLink>
+                        <div class="text-end"><BotonEnviar Texto="Guardar" Procesando="@Procesando" /></div>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-lg-6">
-            <div class="ru-card ru-card-body">
-                <h2 class="h3 mb-1">Carreras relacionadas</h2>
-                <p class="small-muted">Deja todo sin marcar si el material sirve para cualquier carrera.</p>
-                @foreach (var f in DatosDemo.Facultades)
-                {
-                    <div class="small fw-semibold mt-3 mb-1">@f.Nombre</div>
-                    foreach (var c in f.Carreras)
+            <div class="col-lg-6">
+                <div class="ru-card ru-card-body">
+                    <h2 class="h3 mb-1 requerido">Carreras relacionadas</h2>
+                    <p class="small-muted">Marca al menos una carrera.</p>
+                    <SelectorCarreras Carreras="carreras" Seleccionadas="modelo.Carreras" OnCambio="() => errorCarreras = null" />
+                    @if (!string.IsNullOrEmpty(errorCarreras))
                     {
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="car-@f.Id-@c.GetHashCode()"
-                                   checked="@modelo.Carreras.Contains(c)" />
-                            <label class="form-check-label" for="car-@f.Id-@c.GetHashCode()">@c</label>
-                        </div>
+                        <div class="validation-message mt-1">@errorCarreras</div>
                     }
-                }
+                </div>
             </div>
         </div>
-    </div>
-</EditForm>
+    </EditForm>
+}
 
 @code {
     [Parameter] public int? Id { get; set; }
 
     private MaterialModelo modelo = new();
+    private List<CategoriaMaterialDTO> categorias = [];
+    private List<CarreraDTO> carreras = [];
+    private string? errorCarreras;
+    private bool cargando = true;
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        var m = Id.HasValue ? DatosDemo.Materiales.FirstOrDefault(x => x.Id == Id) : null;
-        modelo = m is null ? new MaterialModelo() : new MaterialModelo { Titulo = m.Titulo, Categoria = m.Categoria, Carreras = m.Carreras.ToList() };
+        cargando = true;
+        modelo = new MaterialModelo();
+        await Ejecutar(async () =>
+        {
+            // P-02: solo categorías activas (la BL rechaza las inactivas).
+            categorias = (await CategoriaService.Listar()).Where(c => c.Activo).OrderBy(c => c.Nombre).ToList();
+            carreras = await AcademicoService.ListarTodasLasCarreras();
+            if (Id.HasValue)
+            {
+                MaterialAcademicoDTO m = await AcademicoService.ObtenerMaterial(Id.Value) ?? throw new ServicioException("No existe el material académico.");
+                modelo = new MaterialModelo
+                {
+                    Titulo = m.Titulo ?? "",
+                    IdCategoria = m.IdCategoria,
+                    Carreras = m.Carreras.Select(c => c.IdCarrera).ToHashSet()
+                };
+            }
+        });
+        cargando = false;
+    }
+
+    private async Task Guardar()
+    {
+        if (modelo.Carreras.Count == 0)
+        {
+            errorCarreras = "Marca al menos una carrera.";
+            return;
+        }
+        MaterialAcademicoDTO dto = new()
+        {
+            IdMaterial = Id ?? 0,
+            Titulo = modelo.Titulo.Trim(),
+            IdCategoria = modelo.IdCategoria,
+            Carreras = modelo.Carreras.Select(id => new CarreraDTO { IdCarrera = id }).ToList()
+        };
+        bool ok = Id.HasValue
+            ? await Ejecutar(() => AcademicoService.ActualizarMaterial(dto))
+            : await Ejecutar(() => AcademicoService.RegistrarMaterial(dto));
+        if (ok) Nav.NavigateTo("admin/materiales");
     }
 
     private class MaterialModelo
     {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El título es obligatorio.")]
+        [System.ComponentModel.DataAnnotations.StringLength(200, ErrorMessage = "El título puede tener hasta 200 caracteres.")]
         public string Titulo { get; set; } = "";
-        public string Categoria { get; set; } = "";
-        public List<string> Carreras { get; set; } = new();
+
+        [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue, ErrorMessage = "Elige la categoría.")]
+        public int IdCategoria { get; set; }
+
+        public HashSet<int> Carreras { get; set; } = [];
     }
 }

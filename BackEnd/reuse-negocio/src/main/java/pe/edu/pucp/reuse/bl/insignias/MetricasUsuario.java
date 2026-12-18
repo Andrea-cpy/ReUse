@@ -35,7 +35,7 @@ public class MetricasUsuario {
             try {
                 valor = usuarioDAO.obtenerMetrica(idUsuario, metrica);
             } catch (SQLException e) {
-                throw new BLException("No se pudo calcular la metrica " + metrica + " del usuario " + idUsuario, e);
+                throw new BLException("No se pudo calcular la métrica del usuario", e);
             }
             valores.put(metrica, valor);
         }
