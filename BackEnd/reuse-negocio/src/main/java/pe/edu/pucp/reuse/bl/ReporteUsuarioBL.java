@@ -1,5 +1,6 @@
 package pe.edu.pucp.reuse.bl;
 
+import pe.edu.pucp.reuse.modelo.mensajeria.CanalChat;
 import pe.edu.pucp.reuse.modelo.moderacion.ReporteUsuario;
 
 public interface ReporteUsuarioBL extends RegistroBL<ReporteUsuario> {
@@ -15,4 +16,10 @@ public interface ReporteUsuarioBL extends RegistroBL<ReporteUsuario> {
 
     /** RF-13: sanciones recibidas por el usuario en la ventana de dias de la regla de suspension. */
     int contarSancionesRecientes(int idUsuario) throws BLException;
+
+    /**
+     * C06: chat del anuncio y comprador de la transaccion del reporte (sin importar quien reporto);
+     * null si el reporte no tiene transaccion o si no hay chat.
+     */
+    CanalChat buscarChat(int idReporte) throws BLException;
 }

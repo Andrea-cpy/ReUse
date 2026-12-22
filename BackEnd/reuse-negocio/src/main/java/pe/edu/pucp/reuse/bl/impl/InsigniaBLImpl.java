@@ -42,7 +42,7 @@ public class InsigniaBLImpl extends BaseBLImpl implements InsigniaBL {
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo registrar la insignia con sus reglas. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo registrar la insignia con sus reglas. Inténtalo de nuevo.", e);
         }
     }
 
@@ -64,10 +64,10 @@ public class InsigniaBLImpl extends BaseBLImpl implements InsigniaBL {
         validarExiste(idInsignia);
         try {
             if (insigniaDAO.contarOtorgamientos(idInsignia) > 0) {
-                throw new BLException("No se puede eliminar una insignia que ya fue otorgada a usuarios");
+                throw new BLException("No se puede eliminar esta insignia porque ya la tiene al menos un usuario. Puedes desactivarla.");
             }
         } catch (SQLException e) {
-            throw new BLException("No se pudo verificar los otorgamientos de la insignia", e);
+            throw new BLException("No se pudieron verificar los otorgamientos de la insignia", e);
         }
 
         TransactionsManager.iniciar();
@@ -82,7 +82,7 @@ public class InsigniaBLImpl extends BaseBLImpl implements InsigniaBL {
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo eliminar la insignia. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo eliminar la insignia. Inténtalo de nuevo.", e);
         }
     }
 
@@ -100,7 +100,7 @@ public class InsigniaBLImpl extends BaseBLImpl implements InsigniaBL {
         try {
             return insigniaDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las insignias", e);
+            throw new BLException("No se pudieron listar las insignias", e);
         }
     }
 
@@ -142,7 +142,7 @@ public class InsigniaBLImpl extends BaseBLImpl implements InsigniaBL {
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo actualizar la insignia con sus reglas. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo actualizar la insignia con sus reglas. Inténtalo de nuevo.", e);
         }
     }
 
@@ -152,8 +152,8 @@ public class InsigniaBLImpl extends BaseBLImpl implements InsigniaBL {
         }
         validarTexto(insignia.getNombre(), "El nombre de la insignia es obligatorio");
         validarLongitudMaxima(insignia.getNombre(), 120, "El nombre de la insignia");
-        validarTexto(insignia.getDescripcion(), "La descripcion de la insignia es obligatoria");
-        validarLongitudMaxima(insignia.getDescripcion(), 400, "La descripcion de la insignia");
+        validarTexto(insignia.getDescripcion(), "La descripción de la insignia es obligatoria");
+        validarLongitudMaxima(insignia.getDescripcion(), 400, "La descripción de la insignia");
         if (insignia.getTipo() == null) {
             throw new BLException("El tipo de insignia es obligatorio");
         }
@@ -161,7 +161,7 @@ public class InsigniaBLImpl extends BaseBLImpl implements InsigniaBL {
 
     private void validarExiste(int idInsignia) throws BLException {
         if (findById(idInsignia) == null) {
-            throw new BLException("La insignia no existe o ya no esta disponible");
+            throw new BLException("La insignia no existe o ya no está disponible");
         }
     }
 

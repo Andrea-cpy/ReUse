@@ -68,7 +68,10 @@ else
                             <div class="fw-semibold">@(anuncio?.Titulo ?? d.TituloAnuncio)</div>
                             @if (anuncio is not null)
                             {
-                                <div class="small-muted">Vendedor: @anuncio.NombreVendedor · @Formato.Soles(anuncio.Precio)</div>
+                                <div class="small-muted">
+                                    Vendedor: <NavLink class="text-body" href="@($"admin/usuarios/{anuncio.IdVendedor}")">@anuncio.NombreVendedor</NavLink>
+                                    · @Formato.Soles(anuncio.Precio)
+                                </div>
                             }
                         </div>
                         <BadgeEstado Estado="@(anuncio?.Estado ?? d.EstadoAnuncio)" />
@@ -93,9 +96,61 @@ else
                     </div>
                     <div class="row g-2 mt-3 small">
                         <div class="col-sm-4"><div class="border rounded p-2">Reportes recibidos: <strong>@denunciado.ContadorReportes</strong></div></div>
-                        <div class="col-sm-4"><div class="border rounded p-2 @(Sanciones >= 3 ? "border-danger" : "")">Sanciones (90 días): <strong>@Sanciones / 4</strong></div></div>
+                        <div class="col-sm-4"><div class="border rounded p-2 @(Sanciones >= Umbral - 1 ? "border-danger" : "")">Sanciones (@Dias días): <strong>@Sanciones / @Umbral</strong></div></div>
                         <div class="col-sm-4"><div class="border rounded p-2">Rep. vendedor: <strong>@denunciado.ReputacionVendedor.ToString("0.0")</strong></div></div>
                     </div>
+                }
+            </div>
+
+            @* C06: chat entre las partes del reporte, solo lectura (GET /denuncias/{id}/chat). *@
+            <div class="ru-card mb-4">
+                <div class="p-3 border-bottom"><h2 class="h3 mb-0">Conversación</h2></div>
+                @if (mensajes is null)
+                {
+                    <p class="small-muted p-3 mb-0">No hay una conversación entre estos usuarios.</p>
+                }
+                else if (mensajes.Count == 0)
+                {
+                    <p class="small-muted p-3 mb-0">La conversación todavía no tiene mensajes.</p>
+                }
+                else
+                {
+                    <div style="max-height: 24rem; overflow-y: auto;">
+                        @foreach (MensajeDTO m in mensajes)
+                        {
+                            <div class="p-3 border-bottom">
+                                <div class="d-flex justify-content-between gap-2 small">
+                                    <span class="fw-semibold">@(m.NombreEmisor ?? "Usuario")</span>
+                                    <span class="small-muted text-nowrap">@Formato.FechaHora(m.FechaHora)</span>
+                                </div>
+                                <div class="small" style="white-space:pre-line">@m.Contenido</div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            @* C09: todos los anuncios del usuario reportado, en cualquier estado (GET /anuncios?vendedor=ID). *@
+            <div class="ru-card">
+                <div class="p-3 border-bottom"><h2 class="h3 mb-0">Publicaciones del usuario reportado</h2></div>
+                @if (publicaciones.Any())
+                {
+                    foreach (AnuncioDTO a in publicaciones.OrderByDescending(a => Formato.AFecha(a.FechaPublicacion) ?? DateTime.MinValue))
+                    {
+                        <div class="d-flex flex-wrap align-items-center gap-3 p-3 border-bottom">
+                            <ImagenMaterial Categoria="@a.NombreCategoria" Url="@a.Imagenes.FirstOrDefault()" Tamano="mini" />
+                            <div class="flex-grow-1">
+                                <NavLink class="fw-semibold small text-body" href="@($"anuncios/{a.IdAnuncio}")">@a.Titulo</NavLink>
+                                <div class="small-muted">@Formato.Soles(a.Precio) · @Formato.Fecha(a.FechaPublicacion)</div>
+                            </div>
+                            <BadgeEstado Estado="@a.Estado" />
+                            <NavLink class="btn btn-light btn-sm" href="@($"anuncios/{a.IdAnuncio}")">Ver detalle</NavLink>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <EstadoVacio Icono="bi-megaphone" Titulo="Sin publicaciones" Mensaje="El usuario reportado no tiene anuncios." />
                 }
             </div>
         </div>
@@ -114,11 +169,11 @@ else
                     <div class="alert alert-light border small">
                         <i class="bi bi-info-circle me-1"></i> @Consecuencia
                     </div>
-                    @if (!EsAnuncio && decision == "SANCIONADO" && Sanciones + 1 >= 4 && denunciado?.EstadoCuenta != "SUSPENDIDA")
+                    @if (!EsAnuncio && decision == "SANCIONADO" && Sanciones + 1 >= Umbral && denunciado?.EstadoCuenta != "SUSPENDIDA")
                     {
                         <div class="alert alert-danger small">
                             <i class="bi bi-exclamation-octagon me-1"></i>
-                            Es su sanción n.º @(Sanciones + 1) en 90 días: la cuenta quedará <strong>SUSPENDIDA</strong> automáticamente (RF-13).
+                            Es su sanción n.º @(Sanciones + 1) en @Dias días: la cuenta quedará <strong>suspendida</strong> automáticamente.
                         </div>
                     }
 
@@ -135,7 +190,8 @@ else
     </div>
 }
 
-<ModalConfirmacion @bind-Visible="confirmar" Titulo="Confirmar resolución" TextoConfirmar="Confirmar"
+<ModalConfirmacion @bind-Visible="confirmar" Titulo="@(decision == "SANCIONADO" ? "Sancionar reporte" : "Desestimar reporte")"
+                   TextoConfirmar="@(decision == "SANCIONADO" ? "Sí, sancionar" : "Sí, desestimar")"
                    ClaseBoton="@(decision == "SANCIONADO" ? "btn-danger" : "btn-primary")"
                    Mensaje="@($"El reporte #{Id} quedará como {Formato.Texto(decision)}. {Consecuencia} Se notificará al denunciante.")"
                    OnConfirmar="Resolver" />
@@ -147,18 +203,23 @@ else
     private UsuarioDTO? denunciado;
     private AnuncioDTO? anuncio;
     private ReputacionDTO? reputacion;
+    private List<MensajeDTO>? mensajes;
+    private List<AnuncioDTO> publicaciones = [];
     private string decision = "SANCIONADO";
     private bool confirmar;
     private bool cargando = true;
 
     private bool EsAnuncio => d?.Tipo == "ANUNCIO";
     private int Sanciones => reputacion?.SancionesRecientes ?? 0;
+    // L12-07: umbral de RF-13 que envía el backend (ReporteUsuarioBLImpl).
+    private int Umbral => reputacion?.SancionesParaSuspender ?? 4;
+    private int Dias => reputacion?.DiasVentanaSanciones ?? 90;
 
     private string Consecuencia => (EsAnuncio, decision) switch
     {
-        (true, "SANCIONADO") => "El anuncio se ARCHIVARÁ (sale del catálogo sin borrarse) y se avisará al vendedor.",
-        (true, _) => "Si el anuncio estaba OBSERVADO, volverá a estar DISPONIBLE.",
-        (false, "SANCIONADO") => "Se registra una sanción al usuario; con 4 en 90 días su cuenta se suspende.",
+        (true, "SANCIONADO") => "El anuncio se archivará (desaparece para todos, sin borrarse) y se avisará al vendedor y a quien lo reportó.",
+        (true, _) => "Si no quedan otros reportes pendientes, se quita la etiqueta «Reportado · en revisión». Si este reporte (contenido prohibido) lo había ocultado, el anuncio vuelve a estar disponible.",
+        (false, "SANCIONADO") => $"Se registra una sanción al usuario; con {Umbral} en {Dias} días su cuenta se suspende automáticamente.",
         _ => "No se aplica ninguna sanción al usuario."
     };
 
@@ -174,7 +235,7 @@ else
             if (d is null) throw new ServicioException("No existe el reporte.");
             if (EsAnuncio)
             {
-                anuncio = await AnuncioService.Obtener(d.IdAnuncio);
+                anuncio = await AnuncioService.Obtener(d.IdAnuncio, await IdUsuarioAsync());
             }
             else
             {
@@ -183,6 +244,12 @@ else
                 denunciado = await tareaUsuario;
                 reputacion = await tareaReputacion;
             }
+            // C09: en un reporte de anuncio, el usuario reportado es el vendedor del anuncio.
+            int idReportado = EsAnuncio ? d.IdVendedorAnuncio : d.IdDenunciado;
+            Task<List<MensajeDTO>?> tareaChat = DenunciaService.Chat(Id);
+            Task<List<AnuncioDTO>> tareaPublicaciones = AnuncioService.ListarPorVendedor(idReportado, await IdUsuarioAsync());
+            mensajes = await tareaChat;
+            publicaciones = await tareaPublicaciones;
         });
         Exito ??= exito;
         cargando = false;
@@ -201,7 +268,7 @@ else
         Exito = decision == "DESESTIMADO"
             ? "Reporte desestimado. Se notificó al denunciante."
             : resultado.CuentaSuspendida
-                ? "Sanción registrada. El usuario acumuló 4 sanciones y su cuenta quedó SUSPENDIDA."
+                ? $"Sanción registrada. El usuario acumuló {Umbral} sanciones y su cuenta quedó suspendida."
                 : EsAnuncio ? "Sanción registrada. El anuncio fue archivado." : "Sanción registrada.";
         await Cargar();
     }

@@ -12,7 +12,8 @@ public interface IUsuarioService
     Task<UsuarioDTO> ActualizarPerfil(UsuarioDTO usuario);
     Task CambiarContrasena(int id, string actual, string nueva);
     Task<UsuarioDTO> Verificar(int id);
-    Task<UsuarioDTO> Suspender(int id);
+    /// <summary>L12-04: el motivo es obligatorio; el usuario lo verá al intentar iniciar sesión.</summary>
+    Task<UsuarioDTO> Suspender(int id, string motivo);
     Task<UsuarioDTO> Reactivar(int id);
     Task<RecuperacionRespuestaDTO> SolicitarRecuperacion(string correo);
     Task RestablecerContrasena(string correo, string codigo, string nueva);

@@ -322,10 +322,13 @@ h3, .h3 { font-size: 1.05rem; font-weight: 650; }
 .ru-chat {
     display: grid;
     grid-template-columns: 320px 1fr;
+    /* La fila ocupa el alto del chat y no crece con el contenido: así solo hacen scroll la lista y los mensajes. */
+    grid-template-rows: minmax(0, 1fr);
     height: calc(100vh - 170px);
     min-height: 480px;
+    overflow: hidden;
 }
-.ru-chat-lista { border-right: 1px solid var(--ru-borde); overflow-y: auto; }
+.ru-chat-lista { border-right: 1px solid var(--ru-borde); overflow-y: auto; min-height: 0; }
 .ru-chat-item {
     display: flex; gap: .75rem; padding: .85rem 1rem;
     text-decoration: none; color: inherit;
@@ -333,17 +336,22 @@ h3, .h3 { font-size: 1.05rem; font-weight: 650; }
 }
 .ru-chat-item:hover { background: var(--ru-fondo); }
 .ru-chat-item.active { background: var(--ru-verde-claro); }
-.ru-chat-panel { display: flex; flex-direction: column; min-width: 0; }
-.ru-chat-mensajes { flex: 1; overflow-y: auto; padding: 1.25rem; background: #fafcfb; display: flex; flex-direction: column; gap: .5rem; }
-.ru-burbuja { max-width: 70%; padding: .55rem .85rem; border-radius: 1rem; font-size: .93rem; }
+.ru-chat-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* Cabecera, avisos y área de escribir mantienen su alto; solo la zona de mensajes se encoge y hace scroll. */
+.ru-chat-panel > :not(.ru-chat-mensajes) { flex-shrink: 0; }
+.ru-chat-mensajes { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 1.25rem; background: #fafcfb; display: flex; flex-direction: column; gap: .5rem; }
+/* Respuestas rápidas: una sola fila que se desplaza en horizontal, sin empujar el área hacia arriba. */
+.ru-chat-rapidas { min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+.ru-burbuja { max-width: 70%; padding: .55rem .85rem; border-radius: 1rem; font-size: .93rem; overflow-wrap: anywhere; }
 .ru-burbuja .hora { display: block; font-size: .7rem; opacity: .7; margin-top: .15rem; text-align: right; }
 .ru-burbuja.recibido { background: #fff; border: 1px solid var(--ru-borde); align-self: flex-start; border-bottom-left-radius: .25rem; }
 .ru-burbuja.enviado { background: var(--ru-verde); color: #fff; align-self: flex-end; border-bottom-right-radius: .25rem; }
 
 @media (max-width: 767.98px) {
-    .ru-chat { grid-template-columns: 1fr; height: auto; }
+    /* En celular el chat también tiene alto fijo (alto visible de la pantalla), así el campo de escribir
+       queda siempre abajo y solo los mensajes hacen scroll. */
+    .ru-chat { grid-template-columns: 1fr; height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 380px; }
     .ru-chat-lista { display: none; }
-    .ru-chat-mensajes { min-height: 50vh; }
 }
 
 /* ---------- Insignias ---------- */
@@ -497,3 +505,20 @@ h3, .h3 { font-size: 1.05rem; font-weight: 650; }
 /* Botón deshabilitado: se nota que aún no se puede enviar */
 .btn:disabled, .btn.disabled { opacity: .5; cursor: not-allowed; }
 .ru-faltantes { margin-top: .4rem; font-size: .8rem; color: var(--ru-gris); }
+
+/* C12: aviso de reconexión de Blazor en español (App.razor). Blazor pone las clases components-reconnect-*. */
+#components-reconnect-modal { display: none; position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, .35); align-items: center; justify-content: center; }
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-retrying,
+#components-reconnect-modal.components-reconnect-paused,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-resume-failed,
+#components-reconnect-modal.components-reconnect-rejected { display: flex; }
+.ru-reconexion { background: #fff; border-radius: .75rem; padding: 1.25rem 1.5rem; max-width: 26rem; box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .2); }
+.ru-reconexion > span { display: none; }
+.components-reconnect-show .ru-reconexion-intentando,
+.components-reconnect-retrying .ru-reconexion-intentando,
+.components-reconnect-paused .ru-reconexion-intentando,
+.components-reconnect-failed .ru-reconexion-fallo,
+.components-reconnect-resume-failed .ru-reconexion-fallo,
+.components-reconnect-rejected .ru-reconexion-rechazo { display: block; }

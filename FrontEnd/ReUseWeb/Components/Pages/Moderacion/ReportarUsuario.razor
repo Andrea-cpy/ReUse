@@ -27,7 +27,7 @@ else
 {
     <div class="row g-4">
         <div class="col-lg-8">
-            <EditForm Model="modelo" OnValidSubmit="Enviar" FormName="reporteUsuario">
+            <EditForm Model="modelo" OnValidSubmit="() => confirmarEnvio = true" FormName="reporteUsuario" novalidate>
                 <DataAnnotationsValidator />
                 <div class="ru-card ru-card-body">
                     <p class="ru-nota-requeridos mb-3">Campos obligatorios</p>
@@ -56,8 +56,9 @@ else
                         </div>
                         <div class="col-12">
                             <label class="form-label fw-semibold requerido" for="descripcion">Descripción</label>
-                            <AreaTexto id="descripcion" class="form-control" rows="5" maxlength="1000" @bind-Value="modelo.Descripcion"
+                            <AreaTexto id="descripcion" class="form-control" rows="5" maxlength="500" @bind-Value="modelo.Descripcion"
                                        placeholder="Fecha, lugar y detalles de lo ocurrido." />
+                            <div class="form-text">@modelo.Descripcion.Trim().Length / 500 caracteres (mínimo 10).</div>
                             <ValidationMessage For="() => modelo.Descripcion" />
                         </div>
                         <div class="col-12">
@@ -90,7 +91,12 @@ else
     </div>
 }
 
-<ModalConfirmacion @bind-Visible="enviado" Titulo="Reporte enviado" TextoConfirmar="Ver mis reportes"
+@* L12-03: confirmación antes de enviar el reporte *@
+<ModalConfirmacion @bind-Visible="confirmarEnvio" Titulo="Reportar usuario" TextoConfirmar="Sí, reportar" ClaseBoton="btn-danger"
+                   Mensaje="@($"¿Seguro que quieres reportar a {usuario?.Nombres} {usuario?.Apellidos}? El equipo de moderación revisará el caso y podría sancionar su cuenta. No podrás retirar el reporte.")"
+                   OnConfirmar="Enviar" />
+
+<ModalConfirmacion @bind-Visible="enviado" Titulo="Reporte enviado" TextoConfirmar="Ver mis reportes" MostrarCancelar="false"
                    Mensaje="@mensajeEnviado" OnConfirmar="@(() => Nav.NavigateTo("mis-reportes"))" />
 
 @code {
@@ -104,6 +110,7 @@ else
     private List<TransaccionDTO> transacciones = [];
     private readonly ReporteModelo modelo = new();
     private bool enviado;
+    private bool confirmarEnvio;
     private bool cargando = true;
     private string mensajeEnviado = "";
 
@@ -138,7 +145,7 @@ else
         bool ok = await Ejecutar(async () =>
         {
             DenunciaDTO creada = await DenunciaService.DenunciarUsuario(denuncia);
-            mensajeEnviado = $"Tu reporte #{creada.IdReporte} quedó PENDIENTE. Un administrador lo revisará y te notificaremos el resultado.";
+            mensajeEnviado = $"Tu reporte #{creada.IdReporte} quedó pendiente de revisión. Un administrador lo revisará y te notificaremos el resultado.";
             if (modelo.Bloquear)
             {
                 await BloqueoService.Bloquear(idUsuario, Id);
@@ -154,6 +161,7 @@ else
         public string Motivo { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Describe lo ocurrido.")]
+        [System.ComponentModel.DataAnnotations.StringLength(500, MinimumLength = 10, ErrorMessage = "La descripción debe tener entre 10 y 500 caracteres.")]
         public string Descripcion { get; set; } = "";
 
         public int IdTransaccion { get; set; }

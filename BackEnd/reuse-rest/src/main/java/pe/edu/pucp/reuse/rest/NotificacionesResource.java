@@ -43,7 +43,7 @@ public class NotificacionesResource {
     @GET
     public Response listar(@QueryParam("usuario") int idUsuario) throws BLException {
         if (idUsuario <= 0) {
-            return Respuestas.solicitudInvalida("Debe indicar el usuario (?usuario=ID)");
+            return Respuestas.solicitudInvalida("Debe indicar el usuario");
         }
         List<NotificacionDTO> dtos = new ArrayList<>();
         for (Notificacion notificacion : notificacionBL.listarPorDestinatario(idUsuario)) {
@@ -66,7 +66,7 @@ public class NotificacionesResource {
     @Path("/leer-todas")
     public Response marcarTodas(@QueryParam("usuario") int idUsuario) throws BLException {
         if (idUsuario <= 0) {
-            return Respuestas.solicitudInvalida("Debe indicar el usuario (?usuario=ID)");
+            return Respuestas.solicitudInvalida("Debe indicar el usuario");
         }
         return Response.ok(Map.of("marcadas", notificacionBL.marcarTodasComoLeidas(idUsuario))).build();
     }
@@ -77,7 +77,7 @@ public class NotificacionesResource {
     public Response recordatorios(@QueryParam("usuario") int idUsuario,
                                   @QueryParam("horas") @DefaultValue("24") int horas) throws BLException {
         if (idUsuario <= 0) {
-            return Respuestas.solicitudInvalida("Debe indicar el usuario (?usuario=ID)");
+            return Respuestas.solicitudInvalida("Debe indicar el usuario");
         }
         NombresUsuario nombres = new NombresUsuario();
         List<RecordatorioCitaDTO> dtos = new ArrayList<>();

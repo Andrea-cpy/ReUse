@@ -16,7 +16,7 @@
     {
         <i class="bi @Icono me-1"></i>
     }
-    @Texto
+    @(Procesando ? TextoProcesando ?? TextosProcesando.Para(Texto) : Texto)
 </button>
 @if (MostrarFaltantes && !Procesando && (Faltantes.Count > 0 || !CondicionExtra))
 {
@@ -30,6 +30,8 @@
     [CascadingParameter] private EditContext? Contexto { get; set; }
 
     [Parameter, EditorRequired] public string Texto { get; set; } = "";
+    /// <summary>L12-05: texto mientras se procesa ("Guardando…"). Sin él, se arma desde Texto (TextosProcesando).</summary>
+    [Parameter] public string? TextoProcesando { get; set; }
     [Parameter] public bool Procesando { get; set; }
     [Parameter] public string Clase { get; set; } = "btn-primary";
     [Parameter] public string? Icono { get; set; }

@@ -21,7 +21,7 @@ public class EntradaInvalidaMapper implements ExceptionMapper<IllegalArgumentExc
         return Response.status(Response.Status.BAD_REQUEST)
                 .type(MediaType.APPLICATION_JSON)
                 // El detalle (clases, enums, formatos internos) solo va al log, con el idSolicitud para ubicarlo.
-                .entity(Map.of("error", "Los datos enviados no son validos.", "idSolicitud", idSolicitud))
+                .entity(Map.of("error", "Los datos enviados no son válidos.", "idSolicitud", idSolicitud))
                 .build();
     }
 }

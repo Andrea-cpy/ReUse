@@ -11,4 +11,6 @@ public interface IDenunciaService
     Task<DenunciaDTO> DenunciarAnuncio(DenunciaDTO denuncia);
     Task<DenunciaDTO> Sancionar(int id, int idAdministrador);
     Task<DenunciaDTO> Desestimar(int id, int idAdministrador);
+    /// <summary>C06: mensajes del chat entre las partes del reporte (solo lectura); null si no hay conversación.</summary>
+    Task<List<MensajeDTO>?> Chat(int id);
 }

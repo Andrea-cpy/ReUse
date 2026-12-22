@@ -18,9 +18,9 @@ public class TransaccionService : ITransaccionService
 
     public Task<CitaEntregaDTO?> ObtenerCita(int idTransaccion) => HttpUtils.DoGetOpcional<CitaEntregaDTO>($"{BaseUrl}/{idTransaccion}/cita");
 
-    public Task<TransaccionDTO> ConfirmarCita(int id) => HttpUtils.DoPutAccion<TransaccionDTO>($"{BaseUrl}/{id}/confirmar-cita");
+    public Task<TransaccionDTO> ConfirmarCita(int id, int idUsuario) => HttpUtils.DoPutAccion<TransaccionDTO>($"{BaseUrl}/{id}/confirmar-cita?usuario={idUsuario}");
 
     public Task<TransaccionDTO> ConfirmarEntrega(int id, int idUsuario) => HttpUtils.DoPutAccion<TransaccionDTO>($"{BaseUrl}/{id}/confirmar-entrega?usuario={idUsuario}");
 
-    public Task<TransaccionDTO> Cancelar(int id) => HttpUtils.DoPutAccion<TransaccionDTO>($"{BaseUrl}/{id}/cancelar");
+    public Task<TransaccionDTO> Cancelar(int id, int idUsuario) => HttpUtils.DoPutAccion<TransaccionDTO>($"{BaseUrl}/{id}/cancelar?usuario={idUsuario}");
 }

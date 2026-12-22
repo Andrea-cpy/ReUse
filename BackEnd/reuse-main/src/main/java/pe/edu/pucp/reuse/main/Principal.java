@@ -25,6 +25,7 @@ import pe.edu.pucp.reuse.bl.MensajeBL;
 import pe.edu.pucp.reuse.bl.OfertaBL;
 import pe.edu.pucp.reuse.bl.PuntoEntregaBL;
 import pe.edu.pucp.reuse.bl.ReporteAnuncioBL;
+import pe.edu.pucp.reuse.bl.ReporteUsuarioBL;
 import pe.edu.pucp.reuse.bl.TransaccionBL;
 import pe.edu.pucp.reuse.bl.UsuarioBL;
 import pe.edu.pucp.reuse.bl.impl.AnuncioBLImpl;
@@ -41,8 +42,10 @@ import pe.edu.pucp.reuse.bl.impl.MensajeBLImpl;
 import pe.edu.pucp.reuse.bl.impl.OfertaBLImpl;
 import pe.edu.pucp.reuse.bl.impl.PuntoEntregaBLImpl;
 import pe.edu.pucp.reuse.bl.impl.ReporteAnuncioBLImpl;
+import pe.edu.pucp.reuse.bl.impl.ReporteUsuarioBLImpl;
 import pe.edu.pucp.reuse.bl.impl.TransaccionBLImpl;
 import pe.edu.pucp.reuse.bl.impl.UsuarioBLImpl;
+import pe.edu.pucp.reuse.modelo.HoraPeru;
 import pe.edu.pucp.reuse.modelo.academico.Carrera;
 import pe.edu.pucp.reuse.modelo.academico.Facultad;
 import pe.edu.pucp.reuse.modelo.catalogo.Anuncio;
@@ -51,12 +54,14 @@ import pe.edu.pucp.reuse.modelo.catalogo.MaterialAcademico;
 import pe.edu.pucp.reuse.modelo.enums.CondicionMaterial;
 import pe.edu.pucp.reuse.modelo.enums.EstadoCuenta;
 import pe.edu.pucp.reuse.modelo.enums.MotivoReporteAnuncio;
+import pe.edu.pucp.reuse.modelo.enums.MotivoReporteUsuario;
 import pe.edu.pucp.reuse.modelo.enums.TipoCalificacion;
 import pe.edu.pucp.reuse.modelo.gamificacion.Calificacion;
 import pe.edu.pucp.reuse.modelo.gamificacion.Favorito;
 import pe.edu.pucp.reuse.modelo.mensajeria.CanalChat;
 import pe.edu.pucp.reuse.modelo.mensajeria.Mensaje;
 import pe.edu.pucp.reuse.modelo.moderacion.ReporteAnuncio;
+import pe.edu.pucp.reuse.modelo.moderacion.ReporteUsuario;
 import pe.edu.pucp.reuse.modelo.transacciones.CitaEntrega;
 import pe.edu.pucp.reuse.modelo.transacciones.Oferta;
 import pe.edu.pucp.reuse.modelo.transacciones.PuntoEntrega;
@@ -110,6 +115,7 @@ public class Principal {
             Anuncio anuncio = probarAnuncios(vendedor, comprador, material);
             int idTransaccion = probarOfertas(vendedor, comprador, anuncio);
             probarCitasYTransacciones(vendedor, comprador, material, anuncio, idTransaccion);
+            probarSuspensionAutomatica(comprador);
             System.out.println();
             System.out.println("Pruebas terminadas correctamente.");
         } catch (BLException ex) {
@@ -230,7 +236,7 @@ public class Principal {
         usuarioBL.insert(temporal);
         int idTemporal = temporal.getIdUsuario();
         String correoTemporal = temporal.getCorreoInstitucional();
-        usuarioBL.suspenderCuenta(idTemporal);
+        usuarioBL.suspenderCuenta(idTemporal, "Prueba de consola: suspensión manual.");
         rechazo("Iniciar sesion con una cuenta SUSPENDIDA", () -> usuarioBL.iniciarSesion(correoTemporal, CLAVE_PRUEBA));
         usuarioBL.reactivarCuenta(idTemporal);
         System.out.println("Reactivada:          id " + idTemporal + " vuelve a "
@@ -395,17 +401,17 @@ public class Principal {
 
         Transaccion t1 = transaccionBL.findById(idTransaccion);
         rechazo("Cita en un punto de entrega deshabilitado", () -> citaBL.insert(
-                new CitaEntrega(LocalDateTime.now().plusDays(2), t1, deshabilitado)));
+                new CitaEntrega(HoraPeru.ahora().plusDays(2), t1, deshabilitado)));
         rechazo("Cita en una fecha pasada", () -> citaBL.insert(
-                new CitaEntrega(LocalDateTime.now().minusDays(1), t1, biblioteca)));
+                new CitaEntrega(HoraPeru.ahora().minusDays(1), t1, biblioteca)));
 
-        CitaEntrega cita = new CitaEntrega(LocalDateTime.now().plusDays(2).withNano(0), t1, biblioteca);
+        CitaEntrega cita = new CitaEntrega(HoraPeru.ahora().plusDays(2).withNano(0), t1, biblioteca);
         citaBL.insert(cita);
         cita = citaBL.findById(cita.getIdCita());
         System.out.println("Insertada:           cita " + cita.getIdCita() + " | " + cita.getEstado() + " | "
                 + cita.getFechaHora() + " en " + cita.getPuntoEntrega().getNombre());
 
-        cita.setFechaHora(LocalDateTime.now().plusDays(3).withNano(0));
+        cita.setFechaHora(HoraPeru.ahora().plusDays(3).withNano(0));
         cita.setPuntoEntrega(comedor);
         citaBL.update(cita);
         cita = citaBL.findById(cita.getIdCita());
@@ -430,14 +436,15 @@ public class Principal {
                 t2.getIdTransaccion(), ofertaBruno.getIdOferta(), ofertaBruno.getMontoPropuesto());
         System.out.println("Listado:             " + transaccionBL.findAll().size() + " transacciones activas");
 
-        CitaEntrega citaBruno = new CitaEntrega(LocalDateTime.now().plusDays(4).withNano(0), t2Recuperada, biblioteca);
+        CitaEntrega citaBruno = new CitaEntrega(HoraPeru.ahora().plusDays(4).withNano(0), t2Recuperada, biblioteca);
         citaBL.insert(citaBruno);
         citaBL.delete(citaBruno.getIdCita());
         System.out.println("Cita eliminada:      cita " + citaBruno.getIdCita() + " activo="
                 + citaBL.findById(citaBruno.getIdCita()).isActivo());
 
-        // COMMIT: confirmar la cita modifica 4 tablas a la vez.
-        transaccionBL.confirmarCita(idTransaccion);
+        // COMMIT: con la segunda confirmacion (C05) la cita modifica 4 tablas a la vez.
+        transaccionBL.confirmarCita(idTransaccion, comprador.getIdUsuario());
+        transaccionBL.confirmarCita(idTransaccion, vendedor.getIdUsuario());
         System.out.println("confirmarCita COMMIT:");
         System.out.println("  " + describir(transaccionBL.findById(idTransaccion)));
         System.out.println("  cita " + citaBL.findById(cita.getIdCita()).getEstado()
@@ -479,26 +486,32 @@ public class Principal {
 
         Transaccion transaccion = new Transaccion(anuncio, comprador);
         transaccionBL.insert(transaccion);
-        CitaEntrega cita = new CitaEntrega(LocalDateTime.now().plusDays(5).withNano(0), transaccion, punto);
+        CitaEntrega cita = new CitaEntrega(HoraPeru.ahora().plusDays(5).withNano(0), transaccion, punto);
         citaBL.insert(cita);
 
-        ReporteAnuncio reporte = new ReporteAnuncio("Posible informacion falsa " + RUN,
-                MotivoReporteAnuncio.INFORMACION_FALSA, bruno, anuncio);
+        // L12-06: solo un reporte por contenido prohibido deja el anuncio OBSERVADO de inmediato.
+        ReporteAnuncio reporte = new ReporteAnuncio("Contenido prohibido en las fotos " + RUN,
+                MotivoReporteAnuncio.CONTENIDO_PROHIBIDO, bruno, anuncio);
         reporteAnuncioBL.insert(reporte);
         System.out.println("Anuncio reportado:   " + anuncioBL.findById(anuncio.getIdAnuncio()).getEstado());
 
         int idTransaccion = transaccion.getIdTransaccion();
-        rechazo("confirmarCita con el anuncio OBSERVADO", () -> transaccionBL.confirmarCita(idTransaccion));
+        // C05: el comprador confirma primero; la confirmacion del vendedor intenta reservar el anuncio.
+        transaccionBL.confirmarCita(idTransaccion, comprador.getIdUsuario());
+        rechazo("confirmarCita con el anuncio OBSERVADO",
+                () -> transaccionBL.confirmarCita(idTransaccion, vendedor.getIdUsuario()));
         System.out.println("  Despues del rollback: " + describir(transaccionBL.findById(idTransaccion))
                 + " | cita " + citaBL.findById(cita.getIdCita()).getEstado()
                 + " -> ningun cambio parcial quedo guardado");
 
         reporteAnuncioBL.desestimar(reporte.getIdReporte(), ID_ADMINISTRADOR);
         System.out.println("Reporte desestimado: anuncio " + anuncioBL.findById(anuncio.getIdAnuncio()).getEstado());
-        transaccionBL.confirmarCita(idTransaccion);
+        transaccionBL.confirmarCita(idTransaccion, vendedor.getIdUsuario());
         System.out.println("Reintento COMMIT:    " + describir(transaccionBL.findById(idTransaccion))
                 + " | anuncio " + anuncioBL.findById(anuncio.getIdAnuncio()).getEstado());
-        transaccionBL.cancelar(idTransaccion);
+        rechazo("Cancelar la transaccion un usuario que no participa",
+                () -> transaccionBL.cancelar(idTransaccion, bruno.getIdUsuario()));
+        transaccionBL.cancelar(idTransaccion, comprador.getIdUsuario());
         System.out.println("Cancelada (COMMIT):  " + describir(transaccionBL.findById(idTransaccion))
                 + " | anuncio " + anuncioBL.findById(anuncio.getIdAnuncio()).getEstado()
                 + " | cita " + citaBL.findById(cita.getIdCita()).getEstado());
@@ -537,6 +550,50 @@ public class Principal {
     }
 
     // Cada regla se prueba por separado: el rechazo no detiene el resto de pruebas.
+    // ================================================================
+    // L12-07. Suspension automatica por reincidencia (RF-13)
+    // ================================================================
+    // Un usuario nuevo recibe reportes que el administrador sanciona uno por uno: justo debajo del
+    // umbral la cuenta sigue ACTIVA; justo en el umbral queda SUSPENDIDA, con el motivo automatico,
+    // y el login muestra ese motivo.
+    private static void probarSuspensionAutomatica(UsuarioPUCP denunciante) throws BLException {
+        titulo("L12-07. SUSPENSION AUTOMATICA (" + ReporteUsuarioBLImpl.SANCIONES_PARA_SUSPENDER + " sanciones en "
+                + ReporteUsuarioBLImpl.DIAS_VENTANA_SANCIONES + " dias)");
+        int umbral = ReporteUsuarioBLImpl.SANCIONES_PARA_SUSPENDER;
+        System.out.println("Regla:               " + (umbral - 1) + " sanciones -> suspender="
+                + ReporteUsuarioBLImpl.alcanzaUmbral(umbral - 1) + " | " + umbral + " sanciones -> suspender="
+                + ReporteUsuarioBLImpl.alcanzaUmbral(umbral));
+        if (ReporteUsuarioBLImpl.alcanzaUmbral(umbral - 1) || !ReporteUsuarioBLImpl.alcanzaUmbral(umbral)) {
+            System.out.println("  [FALLO] El umbral no coincide con RF-13");
+        }
+
+        UsuarioPUCP reincidente = nuevoUsuario("Rita", "Reincidente", carreraBL.findById(ID_CARRERA_INFORMATICA), null);
+        usuarioBL.insert(reincidente);
+        usuarioBL.verificarCuenta(reincidente.getIdUsuario());
+        ReporteUsuarioBL reporteUsuarioBL = new ReporteUsuarioBLImpl();
+        for (int i = 1; i <= umbral; i++) {
+            ReporteUsuario reporte = new ReporteUsuario("Prueba de reincidencia " + i + " (" + RUN + ")",
+                    MotivoReporteUsuario.COMPORTAMIENTO_INAPROPIADO, denunciante, reincidente);
+            int idReporte = reporteUsuarioBL.insert(reporte);
+            boolean suspendida = reporteUsuarioBL.sancionar(idReporte, ID_ADMINISTRADOR);
+            EstadoCuenta estado = usuarioBL.findById(reincidente.getIdUsuario()).getEstadoCuenta();
+            String caso = i == umbral - 1 ? " (justo debajo del umbral)" : i == umbral ? " (justo en el umbral)" : "";
+            System.out.println("Sancion " + i + caso + ": suspendida=" + suspendida + " | cuenta " + estado
+                    + " | sanciones recientes " + reporteUsuarioBL.contarSancionesRecientes(reincidente.getIdUsuario()));
+            boolean esperada = i >= umbral;
+            if (suspendida != esperada || (estado == EstadoCuenta.SUSPENDIDA) != esperada) {
+                System.out.println("  [FALLO] Se esperaba " + (esperada ? "SUSPENDIDA" : "ACTIVA"));
+            }
+        }
+        System.out.println("Motivo guardado:     " + usuarioBL.findById(reincidente.getIdUsuario()).getMotivoSuspension());
+        String correo = reincidente.getCorreoInstitucional();
+        rechazo("Iniciar sesion con la cuenta suspendida por reincidencia",
+                () -> usuarioBL.iniciarSesion(correo, CLAVE_PRUEBA));
+        usuarioBL.reactivarCuenta(reincidente.getIdUsuario());
+        System.out.println("Reactivada:          motivo despues de reactivar = "
+                + usuarioBL.findById(reincidente.getIdUsuario()).getMotivoSuspension());
+    }
+
     private static void rechazo(String caso, Operacion operacion) {
         try {
             operacion.ejecutar();

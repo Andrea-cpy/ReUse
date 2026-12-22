@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using ReUseWeb.DTOs;
 using ReUseWeb.Servicios;
 using ReUseWeb.Servicios.Impl;
 
@@ -56,9 +57,51 @@ public static class SeguridadExtensions
         app.MapGet(RutaRetornoGoogle, PaginaRetornoGoogle);
         app.MapPost("/cuenta/google/continuar", ContinuarConGoogle);
         app.MapGet("/cuenta/google/entrar", EntrarTrasRegistroGoogle);
+        app.MapGet("/cuenta/refrescar", RefrescarSesion).RequireAuthorization();
+        app.MapGet(VerificadorCuenta.RutaCierre, CerrarSesionSuspendida).RequireAuthorization();
     }
 
-    public static string RutaError(string mensaje) => $"/login?error={Uri.EscapeDataString(mensaje)}";
+    /// <summary>
+    /// C19: después de editar el perfil, vuelve a emitir la cookie (el nombre que se muestra sale de sus claims)
+    /// y regresa a la página indicada. Solo se aceptan rutas locales.
+    /// </summary>
+    private static async Task<IResult> RefrescarSesion(HttpContext context, ISesionService sesionService,
+        [FromQuery] string? volver)
+    {
+        await sesionService.RefrescarSesion(context);
+        bool rutaLocal = !string.IsNullOrEmpty(volver) && volver.StartsWith('/')
+                         && !volver.StartsWith("//") && !volver.StartsWith("/\\");
+        return Results.Redirect(rutaLocal ? volver! : "/");
+    }
+
+    /// <summary>L12-04: con suspendida = true, /login agrega el correo de soporte (Soporte:Correo).</summary>
+    /// <summary>
+    /// L12-04: si la cuenta se suspendió con la sesión abierta, PaginaBase lleva aquí: se cierra la
+    /// sesión y /login muestra el motivo y el correo de soporte.
+    /// </summary>
+    private static async Task<IResult> CerrarSesionSuspendida(HttpContext context, ISesionService sesionService,
+        IUsuarioService usuarioService)
+    {
+        string mensaje = "Tu cuenta está suspendida.";
+        try
+        {
+            UsuarioDTO? usuario = await usuarioService.Obtener(context.User.IdUsuario());
+            if (usuario?.EstadoCuenta != "SUSPENDIDA")
+            {
+                return Results.Redirect("/");
+            }
+            mensaje = VerificadorCuenta.Mensaje(usuario.MotivoSuspension);
+        }
+        catch (ServicioException)
+        {
+            // Sin backend se cierra la sesión igual, con el mensaje general.
+        }
+        await sesionService.CerrarSesion(context);
+        return Results.Redirect(RutaError(mensaje, suspendida: true));
+    }
+
+    public static string RutaError(string mensaje, bool suspendida = false) =>
+        $"/login?error={Uri.EscapeDataString(mensaje)}" + (suspendida ? "&suspendida=true" : "");
 
     private static async Task<IResult> IniciarSesion(HttpContext context, ISesionService sesionService,
         [FromForm] string correo, [FromForm] string contrasena)

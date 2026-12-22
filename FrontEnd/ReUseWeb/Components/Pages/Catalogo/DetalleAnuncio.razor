@@ -22,7 +22,9 @@
 else if (anuncio is null)
 {
     <div class="ru-card">
-        <EstadoVacio Icono="bi-search" Titulo="Anuncio no encontrado" Mensaje="Es posible que haya sido eliminado.">
+        @* El backend responde 404 si el anuncio no existe o está archivado y no es tuyo. *@
+        <EstadoVacio Icono="bi-archive" Titulo="Este anuncio ya no está disponible"
+                     Mensaje="Es posible que el vendedor lo haya retirado del catálogo. Hay muchos otros materiales esperándote.">
             <NavLink class="btn btn-primary" href="">Volver al catálogo</NavLink>
         </EstadoVacio>
     </div>
@@ -74,6 +76,8 @@ else
                 </div>
                 <h1 class="mb-2">@anuncio.Titulo</h1>
                 <div class="display-6 fw-bold mb-3">@Formato.Soles(anuncio.Precio)</div>
+                @* L12-06: reportado, pero visible hasta que un administrador confirme el reporte *@
+                <EtiquetaRevision Visible="@anuncio.EnRevision" ConExplicacion="true" />
 
                 @if (esMio)
                 {
@@ -136,14 +140,22 @@ else
                     </div>
                     @if (!esMio)
                     {
-                        <NavLink class="btn btn-light btn-sm w-100 mt-3" href="@($"usuarios/{vendedor.IdUsuario}")">Ver perfil del vendedor</NavLink>
+                        @* El administrador va a la ficha del usuario en el panel de administración. *@
+                        <AuthorizeView Roles="@Roles.Administrador">
+                            <Authorized>
+                                <NavLink class="btn btn-light btn-sm w-100 mt-3" href="@($"admin/usuarios/{vendedor.IdUsuario}")">Ver perfil del vendedor</NavLink>
+                            </Authorized>
+                            <NotAuthorized>
+                                <NavLink class="btn btn-light btn-sm w-100 mt-3" href="@($"usuarios/{vendedor.IdUsuario}")">Ver perfil del vendedor</NavLink>
+                            </NotAuthorized>
+                        </AuthorizeView>
                     }
                 </div>
             }
 
             @if (!esMio && anuncio.Estado == "DISPONIBLE")
             {
-                @* RF-04 / RF-14: el anuncio denunciado queda OBSERVADO hasta que lo revise un administrador *@
+                @* RF-04 / RF-14 / L12-06: según el motivo, el anuncio se oculta (contenido prohibido) o queda con la etiqueta «Reportado · en revisión» *@
                 <NavLink class="btn btn-link btn-sm text-danger w-100 mb-3" href="@($"reportes/anuncio/{anuncio.IdAnuncio}")">
                     <i class="bi bi-flag me-1"></i> Reportar este anuncio
                 </NavLink>
@@ -162,7 +174,7 @@ else
         </div>
     </div>
 
-    <ModalConfirmacion @bind-Visible="mostrarContacto" Titulo="Solicitar contacto" TextoConfirmar="Enviar solicitud"
+    <ModalConfirmacion @bind-Visible="mostrarContacto" Titulo="Solicitar contacto" TextoConfirmar="Sí, enviar solicitud"
                        OnConfirmar="SolicitarChat">
         <p class="mb-0">Se enviará una solicitud de chat a <strong>@NombreVendedor</strong>. Podrán conversar cuando la acepte.</p>
     </ModalConfirmacion>
@@ -189,7 +201,7 @@ else
         idUsuario = await IdUsuarioAsync();
         await Ejecutar(async () =>
         {
-            anuncio = await AnuncioService.Obtener(Id);
+            anuncio = await AnuncioService.Obtener(Id, idUsuario);
             if (anuncio is null) return;
             esMio = anuncio.IdVendedor == idUsuario;
             vendedor = await UsuarioService.Obtener(anuncio.IdVendedor);

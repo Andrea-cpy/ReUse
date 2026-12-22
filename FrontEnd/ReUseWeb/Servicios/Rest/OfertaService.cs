@@ -14,6 +14,8 @@ public class OfertaService : IOfertaService
 
     public Task<List<OfertaDTO>> ListarPorComprador(int idComprador) => HttpUtils.DoGet<List<OfertaDTO>>($"{BaseUrl}?comprador={idComprador}");
 
+    public Task<List<OfertaDTO>> ListarPorVendedor(int idVendedor) => HttpUtils.DoGet<List<OfertaDTO>>($"{BaseUrl}?vendedor={idVendedor}");
+
     public Task<OfertaDTO> Ofertar(int idComprador, int idAnuncio, decimal monto) => HttpUtils.DoPost<OfertaDTO, OfertaDTO>(BaseUrl, new OfertaDTO { IdComprador = idComprador, IdAnuncio = idAnuncio, MontoPropuesto = monto });
 
     public Task Retirar(int idOferta) => HttpUtils.DoDelete($"{BaseUrl}/{idOferta}");

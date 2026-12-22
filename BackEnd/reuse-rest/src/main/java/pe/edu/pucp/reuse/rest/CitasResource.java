@@ -9,6 +9,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
@@ -16,6 +17,7 @@ import pe.edu.pucp.reuse.bl.BLException;
 import pe.edu.pucp.reuse.bl.CitaEntregaBL;
 import pe.edu.pucp.reuse.bl.impl.CitaEntregaBLImpl;
 import pe.edu.pucp.reuse.modelo.transacciones.CitaEntrega;
+import pe.edu.pucp.reuse.rest.dto.CambioCitaDTO;
 import pe.edu.pucp.reuse.rest.dto.CitaEntregaDTO;
 import pe.edu.pucp.reuse.rest.mapper.CitaEntregaMapper;
 
@@ -49,6 +51,33 @@ public class CitasResource {
             return Respuestas.solicitudInvalida("No se pudo guardar el cambio.");
         }
         citaBL.update(CitaEntregaMapper.toModelo(citaDTO));
+        return Response.ok(CitaEntregaMapper.toDTO(citaBL.findById(id))).build();
+    }
+
+    /**
+     * L12-02: ?usuario= (comprador o vendedor) cambia el punto, la fecha y la hora de una cita propuesta
+     * o confirmada; motivo opcional. La cita vuelve a PROPUESTA y cada parte la confirma otra vez.
+     */
+    @PUT
+    @Path("/{id}/reprogramar")
+    public Response reprogramar(@PathParam("id") int id, @QueryParam("usuario") int idUsuario,
+                                CambioCitaDTO cambio) throws BLException {
+        if (cambio == null) {
+            return Respuestas.solicitudInvalida("Indica el punto de entrega y la fecha y hora de la nueva cita.");
+        }
+        citaBL.reprogramar(id, idUsuario, CitaEntregaMapper.toModelo(cambio), cambio.getMotivo());
+        return Response.ok(CitaEntregaMapper.toDTO(citaBL.findById(id))).build();
+    }
+
+    /**
+     * L12-02: ?usuario= cancela la cita (motivo obligatorio). La transaccion sigue en negociacion para
+     * proponer otra cita; no es lo mismo que cancelar la transaccion.
+     */
+    @PUT
+    @Path("/{id}/cancelar")
+    public Response cancelar(@PathParam("id") int id, @QueryParam("usuario") int idUsuario,
+                             CambioCitaDTO cambio) throws BLException {
+        citaBL.cancelarCita(id, idUsuario, cambio == null ? null : cambio.getMotivo());
         return Response.ok(CitaEntregaMapper.toDTO(citaBL.findById(id))).build();
     }
 

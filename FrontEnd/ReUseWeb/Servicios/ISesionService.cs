@@ -16,4 +16,7 @@ public interface ISesionService
     Task<string> EntrarTrasRegistroGoogle(HttpContext context, string ticket);
 
     Task CerrarSesion(HttpContext context);
+
+    /// <summary>C19: vuelve a emitir la cookie con el nombre actual del usuario (después de editar su perfil).</summary>
+    Task RefrescarSesion(HttpContext context);
 }

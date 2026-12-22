@@ -34,7 +34,7 @@ else
                 }
                 else if (bloqueo.IdBloqueador == idUsuario)
                 {
-                    <button class="btn btn-outline-primary btn-sm" disabled="@Procesando" @onclick="Desbloquear">
+                    <button class="btn btn-outline-primary btn-sm" disabled="@Procesando" @onclick="() => confirmarDesbloqueo = true">
                         <i class="bi bi-unlock me-1"></i> Desbloquear
                     </button>
                 }
@@ -74,8 +74,13 @@ else
     }
 }
 
-<ModalConfirmacion @bind-Visible="confirmarBloqueo" Titulo="Bloquear usuario" TextoConfirmar="Bloquear" ClaseBoton="btn-danger" OnConfirmar="Bloquear">
-    <p class="mb-2">¿Bloquear a <strong>@usuario?.Nombres @usuario?.Apellidos</strong>?</p>
+@* L12-03 *@
+<ModalConfirmacion @bind-Visible="confirmarDesbloqueo" Titulo="Desbloquear usuario" TextoConfirmar="Sí, desbloquear"
+                   Mensaje="@($"¿Desbloquear a {usuario?.Nombres} {usuario?.Apellidos}? Podrá volver a ver tus anuncios y contactarte. Los chats que se cerraron no se reabren.")"
+                   OnConfirmar="Desbloquear" />
+
+<ModalConfirmacion @bind-Visible="confirmarBloqueo" Titulo="Bloquear usuario" TextoConfirmar="Sí, bloquear" ClaseBoton="btn-danger" OnConfirmar="Bloquear">
+    <p class="mb-2">¿Seguro que quieres bloquear a <strong>@usuario?.Nombres @usuario?.Apellidos</strong>? Se cerrarán sus chats y dejarán de ver sus anuncios.</p>
     <ul class="small mb-0">
         <li>Se cerrarán los chats abiertos entre ustedes.</li>
         <li>Ninguno verá los anuncios del otro en el catálogo.</li>
@@ -105,7 +110,7 @@ else
         await Ejecutar(async () =>
         {
             Task<UsuarioDTO?> tareaUsuario = UsuarioService.Obtener(Id);
-            Task<List<AnuncioDTO>> tareaAnuncios = AnuncioService.ListarPorVendedor(Id);
+            Task<List<AnuncioDTO>> tareaAnuncios = AnuncioService.ListarPorVendedor(Id, idUsuario);
             Task<EstadoBloqueoDTO>? tareaBloqueo = esMiPerfil ? null : BloqueoService.Entre(idUsuario, Id);
             usuario = await tareaUsuario;
             anuncios = (await tareaAnuncios).Where(a => a.Estado == "DISPONIBLE").ToList();
@@ -120,6 +125,8 @@ else
         if (await Ejecutar(() => BloqueoService.Bloquear(idUsuario, Id), "Usuario bloqueado. Se cerraron sus chats contigo."))
             await Cargar();
     }
+
+    private bool confirmarDesbloqueo;
 
     private async Task Desbloquear()
     {

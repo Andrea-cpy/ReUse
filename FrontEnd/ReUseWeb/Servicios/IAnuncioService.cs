@@ -6,8 +6,10 @@ namespace ReUseWeb.Servicios;
 public interface IAnuncioService
 {
     Task<List<AnuncioDTO>> Buscar(FiltroAnuncios filtro);
-    Task<List<AnuncioDTO>> ListarPorVendedor(int idVendedor);
-    Task<AnuncioDTO?> Obtener(int id);
+    /// <summary>Anuncios del vendedor. Los archivados solo llegan si idUsuario (la sesión) es el vendedor o un administrador.</summary>
+    Task<List<AnuncioDTO>> ListarPorVendedor(int idVendedor, int idUsuario);
+    /// <summary>Detalle para el usuario de la sesión: null si no existe o está archivado y no es suyo (salvo administrador).</summary>
+    Task<AnuncioDTO?> Obtener(int id, int idUsuario);
     Task<AnuncioDTO> Publicar(AnuncioDTO anuncio);
     Task<AnuncioDTO> Actualizar(AnuncioDTO anuncio);
     Task Eliminar(int id);

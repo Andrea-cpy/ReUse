@@ -16,13 +16,22 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import pe.edu.pucp.reuse.bl.BLException;
 import pe.edu.pucp.reuse.bl.CanalChatBL;
+import pe.edu.pucp.reuse.bl.CitaEntregaBL;
 import pe.edu.pucp.reuse.bl.MensajeBL;
+import pe.edu.pucp.reuse.bl.TransaccionBL;
 import pe.edu.pucp.reuse.bl.impl.CanalChatBLImpl;
+import pe.edu.pucp.reuse.bl.impl.CitaEntregaBLImpl;
 import pe.edu.pucp.reuse.bl.impl.MensajeBLImpl;
+import pe.edu.pucp.reuse.bl.impl.TransaccionBLImpl;
 import pe.edu.pucp.reuse.modelo.mensajeria.CanalChat;
+import pe.edu.pucp.reuse.modelo.transacciones.Transaccion;
 import pe.edu.pucp.reuse.rest.dto.CanalChatDTO;
+import pe.edu.pucp.reuse.rest.dto.CitaEntregaDTO;
 import pe.edu.pucp.reuse.rest.dto.MensajeDTO;
+import pe.edu.pucp.reuse.rest.dto.TransaccionDTO;
 import pe.edu.pucp.reuse.rest.mapper.ChatMapper;
+import pe.edu.pucp.reuse.rest.mapper.CitaEntregaMapper;
+import pe.edu.pucp.reuse.rest.mapper.TransaccionMapper;
 
 /**
  * RF-09: el comprador solicita un chat por un anuncio; el vendedor lo acepta o rechaza.
@@ -34,6 +43,8 @@ import pe.edu.pucp.reuse.rest.mapper.ChatMapper;
 public class ChatsResource {
     private final CanalChatBL chatBL;
     private final MensajeBL mensajeBL;
+    private final TransaccionBL transaccionBL;
+    private final CitaEntregaBL citaBL;
 
     @Context
     private UriInfo uriInfo;
@@ -41,12 +52,14 @@ public class ChatsResource {
     public ChatsResource() {
         chatBL = new CanalChatBLImpl();
         mensajeBL = new MensajeBLImpl();
+        transaccionBL = new TransaccionBLImpl();
+        citaBL = new CitaEntregaBLImpl();
     }
 
     @GET
     public Response listarPorUsuario(@QueryParam("usuario") int idUsuario) throws BLException {
         if (idUsuario <= 0) {
-            return Respuestas.solicitudInvalida("Debe indicar el usuario (?usuario=ID)");
+            return Respuestas.solicitudInvalida("Debe indicar el usuario");
         }
         List<CanalChatDTO> dtos = ChatMapper.chatsToDTOs(chatBL.listarPorUsuario(idUsuario));
         NombresUsuario nombres = new NombresUsuario();
@@ -61,7 +74,7 @@ public class ChatsResource {
     public Response findById(@PathParam("id") int id) throws BLException {
         CanalChat chat = chatBL.findById(id);
         if (chat == null) {
-            return Respuestas.noEncontrado("El chat no existe o ya no esta disponible");
+            return Respuestas.noEncontrado("El chat no existe o ya no está disponible");
         }
         CanalChatDTO dto = ChatMapper.toDTO(chat);
         completarNombres(dto, new NombresUsuario());
@@ -98,6 +111,34 @@ public class ChatsResource {
     public Response cerrar(@PathParam("id") int id) throws BLException {
         chatBL.cerrar(id);
         return findById(id);
+    }
+
+    /** C03: transaccion del anuncio y comprador del chat (la que esta en curso o la ultima); 404 si no hay. */
+    @GET
+    @Path("/{id}/transaccion")
+    public Response transaccion(@PathParam("id") int id) throws BLException {
+        Transaccion transaccion = transaccionBL.buscarPorChat(id);
+        if (transaccion == null) {
+            return Respuestas.noEncontrado("Esta conversación todavía no tiene una transacción.");
+        }
+        TransaccionDTO dto = TransaccionMapper.toDTO(transaccion);
+        dto.setNombreVendedor(new NombresUsuario().de(dto.getIdVendedor()));
+        return Response.ok(dto).build();
+    }
+
+    /**
+     * C03 "Planear cita": {idPuntoEntrega, fechaHora} de quien la propone (?usuario=ID). Propone o
+     * renegocia la cita de la transaccion del chat y deja un mensaje automatico en el chat.
+     */
+    @POST
+    @Path("/{id}/cita")
+    public Response planearCita(@PathParam("id") int id, @QueryParam("usuario") int idUsuario,
+            CitaEntregaDTO citaDTO) throws BLException {
+        if (citaDTO == null) {
+            return Respuestas.solicitudInvalida("Indica el punto de entrega y la fecha y hora de la cita.");
+        }
+        int idCita = citaBL.planearDesdeChat(id, idUsuario, CitaEntregaMapper.toModelo(citaDTO));
+        return Response.status(Response.Status.CREATED).entity(CitaEntregaMapper.toDTO(citaBL.findById(idCita))).build();
     }
 
     @GET

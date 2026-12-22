@@ -12,6 +12,8 @@ public class PuntoEntrega extends Registro {
     private String nombre;
     private String referencia;
     private String ubicacion;
+    // C17: dato calculado por la BD (citas PROPUESTA o CONFIRMADA de transacciones EN_NEGOCIACION o CITA_CONFIRMADA).
+    private boolean tieneTransaccionesActivas;
 
     private final List<CitaEntrega> citas;
 
@@ -56,6 +58,14 @@ public class PuntoEntrega extends Registro {
 
     public void setUbicacion(String ubicacion) {
         this.ubicacion = ubicacion;
+    }
+
+    public boolean isTieneTransaccionesActivas() {
+        return tieneTransaccionesActivas;
+    }
+
+    public void setTieneTransaccionesActivas(boolean tieneTransaccionesActivas) {
+        this.tieneTransaccionesActivas = tieneTransaccionesActivas;
     }
 
     public List<CitaEntrega> getCitas() {

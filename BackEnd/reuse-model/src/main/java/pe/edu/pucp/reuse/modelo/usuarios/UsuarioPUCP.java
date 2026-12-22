@@ -33,6 +33,9 @@ public class UsuarioPUCP extends Registro {
     private Carrera carrera;
     private boolean verificado;
     private EstadoCuenta estadoCuenta;
+    // L12-04: motivo y fecha de la suspension (null si la cuenta no esta suspendida).
+    private String motivoSuspension;
+    private LocalDateTime fechaSuspension;
     // Reputacion separada por rol: la recibe como vendedor y como comprador (RF-18).
     private double reputacionVendedor;
     private double reputacionComprador;
@@ -158,6 +161,22 @@ public class UsuarioPUCP extends Registro {
 
     public void setVerificado(boolean verificado) {
         this.verificado = verificado;
+    }
+
+    public String getMotivoSuspension() {
+        return motivoSuspension;
+    }
+
+    public void setMotivoSuspension(String motivoSuspension) {
+        this.motivoSuspension = motivoSuspension;
+    }
+
+    public LocalDateTime getFechaSuspension() {
+        return fechaSuspension;
+    }
+
+    public void setFechaSuspension(LocalDateTime fechaSuspension) {
+        this.fechaSuspension = fechaSuspension;
     }
 
     public EstadoCuenta getEstadoCuenta() {

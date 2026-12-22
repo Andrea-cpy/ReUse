@@ -1,7 +1,6 @@
 @page "/transacciones/{Id:int}"
 @inherits PaginaBase
 @inject ITransaccionService TransaccionService
-@inject ICitaService CitaService
 @inject IChatService ChatService
 @inject ICalificacionService CalificacionService
 
@@ -93,16 +92,52 @@ else
                         </div>
                     </div>
 
+                    if (cita.Estado is "PROPUESTA" or "CONFIRMADA" or "REALIZADA")
+                    {
+                        @* ---------- C05: confirmación de la cita de cada parte ---------- *@
+                        <div class="row g-2 mb-3">
+                            <div class="col-sm-6">
+                                <div class="border rounded p-2 small">
+                                    <i class="bi @(cita.ConfirmacionComprador ? "bi-check-circle-fill text-success" : "bi-circle text-secondary")"></i>
+                                    @(cita.ConfirmacionComprador ? "El comprador confirmó la cita" : "Falta que el comprador confirme la cita")
+                                </div>
+                            </div>
+                            <div class="col-sm-6">
+                                <div class="border rounded p-2 small">
+                                    <i class="bi @(cita.ConfirmacionVendedor ? "bi-check-circle-fill text-success" : "bi-circle text-secondary")"></i>
+                                    @(cita.ConfirmacionVendedor ? "El vendedor confirmó la cita" : "Falta que el vendedor confirme la cita")
+                                </div>
+                            </div>
+                        </div>
+                    }
+
                     if (t.Estado == "EN_NEGOCIACION" && cita.Estado == "PROPUESTA")
                     {
                         <div class="alert alert-light border small">
-                            <i class="bi bi-info-circle me-1"></i> Al confirmar la cita, el anuncio pasa a RESERVADO y ya no recibe ofertas.
+                            <i class="bi bi-info-circle me-1"></i> La cita queda confirmada cuando el comprador y el vendedor la confirman.
+                            Entonces el anuncio queda reservado y ya no recibe ofertas. Si alguien propone otra fecha o lugar, ambos deben confirmar de nuevo.
                         </div>
                         <div class="d-flex flex-wrap gap-2">
-                            <button class="btn btn-primary" disabled="@Procesando" @onclick="ConfirmarCita"><i class="bi bi-check2-circle me-1"></i> Confirmar cita</button>
-                            <NavLink class="btn btn-outline-primary" href="@($"transacciones/{t.IdTransaccion}/cita")"><i class="bi bi-arrow-repeat me-1"></i> Proponer otra fecha o lugar</NavLink>
-                            <button class="btn btn-light text-danger" disabled="@Procesando" @onclick="RetirarCita"><i class="bi bi-x-lg me-1"></i> Retirar propuesta</button>
+                            @if (YoConfirmeCita)
+                            {
+                                <span class="small-muted align-self-center"><i class="bi bi-hourglass-split me-1"></i> Ya confirmaste la cita. Falta que @Contraparte la confirme.</span>
+                            }
+                            else
+                            {
+                                <BotonAccion Texto="Confirmar cita" TextoProcesando="Confirmando…" Icono="bi-check2-circle" Procesando="@Procesando" OnClick="ConfirmarCita" />
+                            }
+                            @* L12-02: reprogramar o cancelar solo la cita *@
+                            <GestionCita Cita="cita" IdUsuario="idUsuario" Contraparte="@Contraparte" Deshabilitado="@Procesando" OnCambiado="CitaCambiada" />
                         </div>
+                    }
+
+                    if (t.Estado == "EN_NEGOCIACION" && cita.Estado == "CANCELADA")
+                    {
+                        @* L12-02: la cita se canceló pero la negociación sigue: se puede proponer otra *@
+                        <div class="alert alert-light border small">
+                            <i class="bi bi-calendar-x me-1"></i> La cita se canceló. La negociación sigue abierta: propongan otra fecha y lugar.
+                        </div>
+                        <NavLink class="btn btn-primary" href="@($"transacciones/{t.IdTransaccion}/cita")"><i class="bi bi-calendar-plus me-1"></i> Proponer otra cita</NavLink>
                     }
 
                     if (t.Estado is "CITA_CONFIRMADA" or "COMPLETADA")
@@ -122,7 +157,8 @@ else
                                 </div>
                             </div>
                         </div>
-                        if (t.Estado == "CITA_CONFIRMADA")
+                        @* C05: "Confirmar entrega" solo cuando ambos confirmaron la cita *@
+                        if (t.Estado == "CITA_CONFIRMADA" && CitaConfirmadaPorAmbos)
                         {
                             if (YoConfirme)
                             {
@@ -130,8 +166,16 @@ else
                             }
                             else
                             {
-                                <button class="btn btn-primary" @onclick="() => confirmarEntrega = true"><i class="bi bi-box-seam me-1"></i> Confirmar entrega</button>
+                                <button class="btn btn-primary" disabled="@Procesando" @onclick="() => confirmarEntrega = true"><i class="bi bi-box-seam me-1"></i> Confirmar entrega</button>
                             }
+                        }
+                        if (t.Estado == "CITA_CONFIRMADA" && GestionCita.SePuedeCambiar(cita))
+                        {
+                            @* L12-02: si uno de los dos no puede llegar *@
+                            <div class="mt-3">
+                                <div class="small-muted mb-2">¿Alguno no podrá llegar a la cita?</div>
+                                <GestionCita Cita="cita" IdUsuario="idUsuario" Contraparte="@Contraparte" Deshabilitado="@Procesando" OnCambiado="CitaCambiada" />
+                            </div>
                         }
                     }
                 }
@@ -148,11 +192,11 @@ else
                     }
                     @if (t.Estado is "CITA_CONFIRMADA" or "COMPLETADA")
                     {
-                        <li class="mb-2"><i class="bi bi-dot"></i> Cita confirmada. El anuncio pasó a RESERVADO.</li>
+                        <li class="mb-2"><i class="bi bi-dot"></i> Cita confirmada. El anuncio quedó reservado.</li>
                     }
                     @if (t.Estado == "COMPLETADA")
                     {
-                        <li class="mb-2"><i class="bi bi-dot"></i> <strong>@Formato.FechaHora(t.FechaFin)</strong> — Entrega confirmada por ambas partes. El anuncio pasó a VENDIDO.</li>
+                        <li class="mb-2"><i class="bi bi-dot"></i> <strong>@Formato.FechaHora(t.FechaFin)</strong> — Entrega confirmada por ambas partes. El anuncio quedó vendido.</li>
                     }
                     @if (t.Estado == "CANCELADA")
                     {
@@ -206,7 +250,8 @@ else
 
             @if (t.Estado is "EN_NEGOCIACION" or "CITA_CONFIRMADA")
             {
-                <button class="btn btn-outline-danger w-100" @onclick="() => cancelar = true"><i class="bi bi-x-circle me-1"></i> Cancelar transacción</button>
+                <button class="btn btn-outline-danger w-100" disabled="@Procesando" @onclick="() => cancelar = true"><i class="bi bi-x-circle me-1"></i> Cancelar transacción</button>
+                <div class="small-muted mt-1 text-center">Termina la negociación por completo.</div>
             }
         </div>
     </div>
@@ -214,11 +259,13 @@ else
 
 <ModalConfirmacion @bind-Visible="confirmarEntrega" Titulo="Confirmar entrega" TextoConfirmar="Sí, confirmar" OnConfirmar="ConfirmarEntrega">
     <p class="mb-2">Confirma solo si ya @(SoyComprador ? "recibiste el material" : "entregaste el material y recibiste el pago").</p>
-    <p class="small-muted mb-0">Cuando ambas partes confirmen, la transacción quedará COMPLETADA y el anuncio pasará a VENDIDO.</p>
+    <p class="small-muted mb-0">Cuando ambas partes confirmen, la transacción quedará completada y el anuncio, vendido.</p>
 </ModalConfirmacion>
 
-<ModalConfirmacion @bind-Visible="cancelar" Titulo="Cancelar transacción" TextoConfirmar="Cancelar transacción" ClaseBoton="btn-danger" OnConfirmar="Cancelar">
-    <p class="mb-0">¿Seguro que deseas cancelar esta transacción? La cita se anulará y el anuncio volverá a estar disponible.</p>
+<ModalConfirmacion @bind-Visible="cancelar" Titulo="Cancelar transacción" TextoConfirmar="Sí, cancelar transacción" ClaseBoton="btn-danger" OnConfirmar="Cancelar">
+    <p class="mb-2">¿Cancelar la transacción de «@t?.TituloAnuncio» con @Contraparte? Esta acción no se puede deshacer.</p>
+    <p class="small-muted mb-0">Se termina toda la negociación: la cita se anula y el anuncio vuelve a estar disponible.
+        Si solo necesitan cambiar la cita, usa «Reprogramar cita» o «Cancelar solo la cita».</p>
 </ModalConfirmacion>
 
 @code {
@@ -238,6 +285,8 @@ else
     private string Contraparte => (SoyComprador ? t?.NombreVendedor : t?.NombreComprador) ?? "la otra parte";
     private int IdContraparte => SoyComprador ? t!.IdVendedor : t?.IdComprador ?? 0;
     private bool YoConfirme => t is not null && (SoyComprador ? t.ConfirmacionComprador : t.ConfirmacionVendedor);
+    private bool YoConfirmeCita => cita is not null && (SoyComprador ? cita.ConfirmacionComprador : cita.ConfirmacionVendedor);
+    private bool CitaConfirmadaPorAmbos => cita is not null && cita.ConfirmacionComprador && cita.ConfirmacionVendedor;
 
     private int PasoActual => t?.Estado switch
     {
@@ -279,16 +328,21 @@ else
 
     private async Task ConfirmarCita()
     {
-        if (await Ejecutar(() => TransaccionService.ConfirmarCita(Id), "Cita confirmada. El anuncio quedó RESERVADO."))
+        TransaccionDTO? actualizada = null;
+        if (await Ejecutar(async () => actualizada = await TransaccionService.ConfirmarCita(Id, idUsuario)))
+        {
+            Exito = actualizada?.Estado == "CITA_CONFIRMADA"
+                ? "Ambos confirmaron la cita. El anuncio quedó reservado."
+                : $"Registramos tu confirmación. Falta que {Contraparte} confirme la cita.";
             await Cargar();
+        }
     }
 
-    private async Task RetirarCita()
+    // L12-02: después de reprogramar o cancelar la cita se recarga la transacción.
+    private async Task CitaCambiada(string mensaje)
     {
-        if (cita is null) return;
-        int idCita = cita.IdCita;
-        if (await Ejecutar(() => CitaService.Retirar(idCita), "Se retiró la propuesta de cita."))
-            await Cargar();
+        Exito = mensaje;
+        await Cargar();
     }
 
     private async Task ConfirmarEntrega()
@@ -299,7 +353,7 @@ else
 
     private async Task Cancelar()
     {
-        if (await Ejecutar(() => TransaccionService.Cancelar(Id), "La transacción fue cancelada."))
+        if (await Ejecutar(() => TransaccionService.Cancelar(Id, idUsuario), "La transacción fue cancelada."))
             await Cargar();
     }
 }

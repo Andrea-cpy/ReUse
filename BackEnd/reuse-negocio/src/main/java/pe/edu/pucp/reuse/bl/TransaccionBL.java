@@ -7,11 +7,17 @@ import pe.edu.pucp.reuse.modelo.transacciones.Transaccion;
 public interface TransaccionBL extends RegistroBL<Transaccion> {
 
     /**
-     * Confirma la cita. La transaccion pasa a CITA_CONFIRMADA, la cita a
-     * CONFIRMADA, el anuncio a RESERVADO y las demas negociaciones del
-     * anuncio se cancelan. Si algo falla, rollback.
+     * C05: registra la confirmacion de la cita del comprador o del vendedor (idUsuario). Cuando
+     * ambos confirmaron, la transaccion pasa a CITA_CONFIRMADA, la cita a CONFIRMADA, el anuncio
+     * a RESERVADO y las demas negociaciones del anuncio se cancelan. Si algo falla, rollback.
      */
-    void confirmarCita(int idTransaccion) throws BLException;
+    void confirmarCita(int idTransaccion, int idUsuario) throws BLException;
+
+    /**
+     * C03: transaccion del anuncio y comprador de un chat: la que esta en curso o, si no hay,
+     * la mas reciente. Null si el chat aun no tiene transaccion.
+     */
+    Transaccion buscarPorChat(int idChat) throws BLException;
 
     /**
      * Registra la confirmacion del comprador o del vendedor; con ambas, la
@@ -19,7 +25,8 @@ public interface TransaccionBL extends RegistroBL<Transaccion> {
      */
     void confirmarEntrega(int idTransaccion, int idUsuario) throws BLException;
 
-    void cancelar(int idTransaccion) throws BLException;
+    /** Solo el comprador o el vendedor (idUsuario, el usuario de la sesion) pueden cancelar la transaccion. */
+    void cancelar(int idTransaccion, int idUsuario) throws BLException;
 
     ArrayList<Transaccion> listarPorAnuncio(int idAnuncio) throws BLException;
 

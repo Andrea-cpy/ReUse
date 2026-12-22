@@ -12,6 +12,7 @@ import pe.edu.pucp.reuse.dao.impl.CanalChatDAOImpl;
 import pe.edu.pucp.reuse.modelo.catalogo.Anuncio;
 import pe.edu.pucp.reuse.modelo.enums.EstadoAnuncio;
 import pe.edu.pucp.reuse.modelo.enums.EstadoCanalChat;
+import pe.edu.pucp.reuse.modelo.enums.TipoNotificacion;
 import pe.edu.pucp.reuse.modelo.mensajeria.CanalChat;
 import pe.edu.pucp.reuse.modelo.usuarios.UsuarioPUCP;
 
@@ -20,7 +21,9 @@ public class CanalChatBLImpl extends BaseBLImpl implements CanalChatBL {
     private final CanalChatDAO chatDAO = new CanalChatDAOImpl();
     private final BloqueoDAO bloqueoDAO = new BloqueoDAOImpl();
 
-    // Solicitud de contacto inicial; el chat nace PENDIENTE.
+    // Solicitud de contacto inicial ("Contactar al vendedor"): el chat nace PENDIENTE y no
+    // permite escribir hasta que el vendedor la acepte. C04: si ya hay un chat PENDIENTE o
+    // ACTIVO para el anuncio y el comprador, se reutiliza (no se duplica).
     @Override
     public int insert(CanalChat chat) throws BLException {
         if (chat == null) {
@@ -28,7 +31,7 @@ public class CanalChatBLImpl extends BaseBLImpl implements CanalChatBL {
         }
         Anuncio anuncio = buscarAnuncio(chat.getAnuncio());
         if (anuncio.getEstado() != EstadoAnuncio.DISPONIBLE) {
-            throw new BLException("Solo se puede contactar al vendedor de un anuncio DISPONIBLE");
+            throw new BLException("Solo se puede contactar al vendedor de un anuncio disponible");
         }
         UsuarioPUCP comprador = buscarUsuarioHabilitado(chat.getComprador(), "comprador");
         int idVendedor = anuncio.getVendedor().getIdUsuario();
@@ -37,8 +40,9 @@ public class CanalChatBLImpl extends BaseBLImpl implements CanalChatBL {
         }
         validarSinBloqueo(comprador.getIdUsuario(), idVendedor);
         try {
-            if (chatDAO.obtenerAbierto(anuncio.getIdAnuncio(), comprador.getIdUsuario()) != null) {
-                throw new BLException("Ya existe una solicitud o chat abierto para este anuncio");
+            CanalChat abierto = chatDAO.obtenerAbierto(anuncio.getIdAnuncio(), comprador.getIdUsuario());
+            if (abierto != null) {
+                return abierto.getIdChat();
             }
             chat.setEstado(EstadoCanalChat.PENDIENTE);
             return chatDAO.insert(chat);
@@ -91,7 +95,7 @@ public class CanalChatBLImpl extends BaseBLImpl implements CanalChatBL {
         try {
             return chatDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los chats", e);
+            throw new BLException("No se pudieron listar los chats", e);
         }
     }
 
@@ -104,6 +108,35 @@ public class CanalChatBLImpl extends BaseBLImpl implements CanalChatBL {
         } catch (SQLException e) {
             throw new BLException("No se pudo aceptar la solicitud", e);
         }
+        avisarChatActivo(chat.getComprador().getIdUsuario(), chat.getAnuncio().getTitulo());
+    }
+
+    /**
+     * C04: deja ACTIVO el chat del anuncio y el comprador usando la transaccion de BD abierta por
+     * quien llama (aceptar una oferta o contraofertar). Si no hay chat abierto se crea ACTIVO; si
+     * hay uno PENDIENTE pasa a ACTIVO; si ya estaba ACTIVO se reutiliza. Un chat CERRADO o
+     * RECHAZADO no cuenta como abierto, asi que en ese caso se crea uno nuevo.
+     * Devuelve true si el chat recien quedo activo (para avisar a la contraparte despues del commit).
+     */
+    boolean activarChat(Anuncio anuncio, UsuarioPUCP comprador) throws SQLException {
+        CanalChat abierto = chatDAO.obtenerAbierto(anuncio.getIdAnuncio(), comprador.getIdUsuario());
+        if (abierto == null) {
+            CanalChat nuevo = new CanalChat(anuncio, comprador);
+            nuevo.setEstado(EstadoCanalChat.ACTIVO);
+            chatDAO.insert(nuevo);
+            return true;
+        }
+        if (abierto.getEstado() == EstadoCanalChat.PENDIENTE) {
+            chatDAO.responderSolicitud(abierto.getIdChat(), EstadoCanalChat.ACTIVO);
+            return true;
+        }
+        return false;
+    }
+
+    // C04: la contraparte se entera de que ya puede escribir en el chat.
+    static void avisarChatActivo(int idDestinatario, String tituloAnuncio) {
+        new Notificador().avisar(idDestinatario, TipoNotificacion.SOLICITUD_CONTACTO,
+                "Ya puedes conversar sobre «" + tituloAnuncio + "» desde tus mensajes.");
     }
 
     @Override
@@ -142,20 +175,33 @@ public class CanalChatBLImpl extends BaseBLImpl implements CanalChatBL {
         return resultado;
     }
 
+    @Override
+    public CanalChat buscarUltimo(int idAnuncio, int idComprador) throws BLException {
+        CanalChat ultimo = null;
+        for (CanalChat chat : findAll()) {
+            boolean coincide = chat.getAnuncio() != null && chat.getAnuncio().getIdAnuncio() == idAnuncio
+                    && chat.getComprador() != null && chat.getComprador().getIdUsuario() == idComprador;
+            if (coincide && (ultimo == null || chat.getIdChat() > ultimo.getIdChat())) {
+                ultimo = chat;
+            }
+        }
+        return ultimo;
+    }
+
     private void validarSinBloqueo(int idUsuarioA, int idUsuarioB) throws BLException {
         try {
             if (bloqueoDAO.obtenerActivoEntre(idUsuarioA, idUsuarioB) != null) {
                 throw new BLException("Existe un bloqueo activo entre el comprador y el vendedor");
             }
         } catch (SQLException e) {
-            throw new BLException("No se pudo verificar los bloqueos", e);
+            throw new BLException("No se pudieron verificar los bloqueos", e);
         }
     }
 
     private CanalChat buscarChat(int idChat) throws BLException {
         CanalChat chat = findById(idChat);
         if (chat == null || !chat.isActivo()) {
-            throw new BLException("El chat no existe o ya no esta disponible");
+            throw new BLException("El chat no existe o ya no está disponible");
         }
         return chat;
     }
@@ -163,8 +209,8 @@ public class CanalChatBLImpl extends BaseBLImpl implements CanalChatBL {
     private CanalChat buscarChatEnEstado(int idChat, EstadoCanalChat esperado, String accion) throws BLException {
         CanalChat chat = buscarChat(idChat);
         if (chat.getEstado() != esperado) {
-            throw new BLException("No se puede " + accion + ": el chat esta " + chat.getEstado()
-                    + " y debe estar " + esperado);
+            throw new BLException("No se puede " + accion + ": el chat está " + texto(chat.getEstado())
+                    + " y debe estar " + texto(esperado));
         }
         return chat;
     }

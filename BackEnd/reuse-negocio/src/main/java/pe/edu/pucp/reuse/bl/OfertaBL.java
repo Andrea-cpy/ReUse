@@ -19,6 +19,9 @@ public interface OfertaBL extends RegistroBL<Oferta> {
 
     ArrayList<Oferta> listarPorComprador(int idComprador) throws BLException;
 
+    /** C01: ofertas que recibe el vendedor por sus anuncios. */
+    ArrayList<Oferta> listarPorVendedor(int idVendedor) throws BLException;
+
     /** El vendedor propone otro monto: la oferta PENDIENTE pasa a CONTRAOFERTADA con el nuevo monto. */
     void contraofertar(int idOferta, double nuevoMonto) throws BLException;
 

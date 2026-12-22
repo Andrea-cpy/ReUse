@@ -31,7 +31,7 @@ public class BloqueoBLImpl extends BaseBLImpl implements BloqueoBL {
                 throw new BLException("Ya existe un bloqueo activo entre estos usuarios");
             }
         } catch (SQLException e) {
-            throw new BLException("No se pudo verificar los bloqueos existentes", e);
+            throw new BLException("No se pudieron verificar los bloqueos existentes", e);
         }
         bloqueo.setEstado(EstadoBloqueo.ACTIVO);
 
@@ -45,7 +45,7 @@ public class BloqueoBLImpl extends BaseBLImpl implements BloqueoBL {
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo registrar el bloqueo. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo registrar el bloqueo. Inténtalo de nuevo.", e);
         }
     }
 
@@ -91,7 +91,7 @@ public class BloqueoBLImpl extends BaseBLImpl implements BloqueoBL {
         try {
             return bloqueoDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los bloqueos", e);
+            throw new BLException("No se pudieron listar los bloqueos", e);
         }
     }
 
@@ -99,7 +99,7 @@ public class BloqueoBLImpl extends BaseBLImpl implements BloqueoBL {
     public void desbloquear(int idBloqueo) throws BLException {
         Bloqueo bloqueo = buscarBloqueo(idBloqueo);
         if (bloqueo.getEstado() != EstadoBloqueo.ACTIVO) {
-            throw new BLException("El bloqueo ya esta INACTIVO");
+            throw new BLException("El bloqueo ya está inactivo");
         }
         bloqueo.setEstado(EstadoBloqueo.INACTIVO);
         try {
@@ -126,7 +126,7 @@ public class BloqueoBLImpl extends BaseBLImpl implements BloqueoBL {
         try {
             return bloqueoDAO.obtenerActivoEntre(idUsuarioA, idUsuarioB);
         } catch (SQLException e) {
-            throw new BLException("No se pudo verificar los bloqueos", e);
+            throw new BLException("No se pudieron verificar los bloqueos", e);
         }
     }
 
@@ -138,7 +138,7 @@ public class BloqueoBLImpl extends BaseBLImpl implements BloqueoBL {
         UsuarioPUCP bloqueador = buscarUsuario(bloqueo.getBloqueador(), "usuario que bloquea");
         UsuarioPUCP bloqueado = buscarUsuario(bloqueo.getBloqueado(), "usuario bloqueado");
         if (bloqueador.getIdUsuario() == bloqueado.getIdUsuario()) {
-            throw new BLException("Un usuario no puede bloquearse a si mismo");
+            throw new BLException("Un usuario no puede bloquearse a sí mismo");
         }
         return new int[] {bloqueador.getIdUsuario(), bloqueado.getIdUsuario()};
     }
@@ -146,7 +146,7 @@ public class BloqueoBLImpl extends BaseBLImpl implements BloqueoBL {
     private Bloqueo buscarBloqueo(int idBloqueo) throws BLException {
         Bloqueo bloqueo = findById(idBloqueo);
         if (bloqueo == null || !bloqueo.isActivo()) {
-            throw new BLException("El bloqueo no existe o ya no esta disponible");
+            throw new BLException("El bloqueo no existe o ya no está disponible");
         }
         return bloqueo;
     }

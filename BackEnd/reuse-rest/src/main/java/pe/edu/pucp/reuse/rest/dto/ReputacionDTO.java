@@ -11,6 +11,9 @@ public class ReputacionDTO {
     private int transaccionesCompletadas;
     private double calificacionPromedio;
     private int sancionesRecientes;
+    // L12-07: umbral de RF-13 (los mismos valores que aplica ReporteUsuarioBLImpl).
+    private int sancionesParaSuspender;
+    private int diasVentanaSanciones;
 
     public ReputacionDTO() {
     }
@@ -77,6 +80,22 @@ public class ReputacionDTO {
 
     public void setCalificacionPromedio(double calificacionPromedio) {
         this.calificacionPromedio = calificacionPromedio;
+    }
+
+    public int getSancionesParaSuspender() {
+        return sancionesParaSuspender;
+    }
+
+    public void setSancionesParaSuspender(int sancionesParaSuspender) {
+        this.sancionesParaSuspender = sancionesParaSuspender;
+    }
+
+    public int getDiasVentanaSanciones() {
+        return diasVentanaSanciones;
+    }
+
+    public void setDiasVentanaSanciones(int diasVentanaSanciones) {
+        this.diasVentanaSanciones = diasVentanaSanciones;
     }
 
     public int getSancionesRecientes() {

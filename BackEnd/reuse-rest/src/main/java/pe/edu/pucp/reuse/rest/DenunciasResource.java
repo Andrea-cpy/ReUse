@@ -16,20 +16,25 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
 
 import pe.edu.pucp.reuse.bl.BLException;
+import pe.edu.pucp.reuse.bl.MensajeBL;
 import pe.edu.pucp.reuse.bl.ReporteAnuncioBL;
 import pe.edu.pucp.reuse.bl.ReporteUsuarioBL;
+import pe.edu.pucp.reuse.bl.impl.MensajeBLImpl;
 import pe.edu.pucp.reuse.bl.impl.ReporteAnuncioBLImpl;
 import pe.edu.pucp.reuse.bl.impl.ReporteUsuarioBLImpl;
+import pe.edu.pucp.reuse.modelo.mensajeria.CanalChat;
 import pe.edu.pucp.reuse.modelo.moderacion.ReporteAnuncio;
 import pe.edu.pucp.reuse.modelo.moderacion.ReporteUsuario;
 import pe.edu.pucp.reuse.rest.dto.DenunciaDTO;
+import pe.edu.pucp.reuse.rest.dto.MensajeDTO;
+import pe.edu.pucp.reuse.rest.mapper.ChatMapper;
 import pe.edu.pucp.reuse.rest.mapper.ModeracionMapper;
 
 /**
  * RF-04: denuncias de usuarios (fraude, inasistencia...) y de anuncios, y su resolucion por un administrador.
  * RF-13: al sancionar a un usuario con 4 o mas sanciones en 90 dias su cuenta queda SUSPENDIDA.
  * RF-14: denunciar un anuncio lo deja OBSERVADO; sancionarlo lo ARCHIVA y desestimarlo lo vuelve DISPONIBLE.
- * (Los reportes PDF estan en /reportes.)
+ * (Los reportes PDF estan en el war reuse-reportes.)
  */
 @Path("/denuncias")
 @Produces("application/json")
@@ -37,10 +42,12 @@ import pe.edu.pucp.reuse.rest.mapper.ModeracionMapper;
 public class DenunciasResource {
     private final ReporteUsuarioBL reporteUsuarioBL;
     private final ReporteAnuncioBL reporteAnuncioBL;
+    private final MensajeBL mensajeBL;
 
     public DenunciasResource() {
         reporteUsuarioBL = new ReporteUsuarioBLImpl();
         reporteAnuncioBL = new ReporteAnuncioBLImpl();
+        mensajeBL = new MensajeBLImpl();
     }
 
     /** Bandeja del administrador (filtros opcionales) o "Mis reportes" con ?denunciante=ID. */
@@ -56,9 +63,36 @@ public class DenunciasResource {
     public Response findById(@PathParam("id") int id) throws BLException {
         DenunciaDTO dto = buscar(id);
         if (dto == null) {
-            return Respuestas.noEncontrado("La denuncia no existe o ya no esta disponible");
+            return Respuestas.noEncontrado("La denuncia no existe o ya no está disponible");
         }
         return Response.ok(dto).build();
+    }
+
+    /**
+     * C06 (administrador, solo lectura): mensajes del chat entre las partes del reporte.
+     * No marca mensajes como leidos. 404 si no hay conversacion.
+     */
+    @GET
+    @Path("/{id}/chat")
+    public Response chat(@PathParam("id") int id) throws BLException {
+        DenunciaDTO actual = buscar(id);
+        if (actual == null) {
+            return Respuestas.noEncontrado("La denuncia no existe o ya no está disponible");
+        }
+        CanalChat chat = ModeracionMapper.TIPO_USUARIO.equals(actual.getTipo())
+                ? reporteUsuarioBL.buscarChat(id)
+                : reporteAnuncioBL.buscarChat(id);
+        if (chat == null) {
+            return Respuestas.noEncontrado("No hay una conversación entre estos usuarios.");
+        }
+        List<MensajeDTO> dtos = ChatMapper.mensajesToDTOs(mensajeBL.listarPorChat(chat.getIdChat()));
+        NombresUsuario nombres = new NombresUsuario();
+        for (MensajeDTO dto : dtos) {
+            if (dto.getNombreEmisor() == null) {
+                dto.setNombreEmisor(nombres.de(dto.getIdEmisor()));
+            }
+        }
+        return Response.ok(dtos).build();
     }
 
     @POST
@@ -88,7 +122,7 @@ public class DenunciasResource {
             throws BLException {
         DenunciaDTO actual = buscar(id);
         if (actual == null) {
-            return Respuestas.noEncontrado("La denuncia no existe o ya no esta disponible");
+            return Respuestas.noEncontrado("La denuncia no existe o ya no está disponible");
         }
         boolean suspendida = false;
         if (ModeracionMapper.TIPO_USUARIO.equals(actual.getTipo())) {
@@ -107,7 +141,7 @@ public class DenunciasResource {
             throws BLException {
         DenunciaDTO actual = buscar(id);
         if (actual == null) {
-            return Respuestas.noEncontrado("La denuncia no existe o ya no esta disponible");
+            return Respuestas.noEncontrado("La denuncia no existe o ya no está disponible");
         }
         if (ModeracionMapper.TIPO_USUARIO.equals(actual.getTipo())) {
             reporteUsuarioBL.desestimar(id, idAdministrador);
@@ -117,7 +151,7 @@ public class DenunciasResource {
         return Response.ok(buscar(id)).build();
     }
 
-    /** Tambien lo usa el reporte PDF de incidentes. Mas recientes primero. */
+    /** Mas recientes primero. */
     public static List<DenunciaDTO> listarDenuncias(String tipo, String estado, int idDenunciante) throws BLException {
         boolean usuarios = tipo == null || tipo.isBlank() || ModeracionMapper.TIPO_USUARIO.equalsIgnoreCase(tipo);
         boolean anuncios = tipo == null || tipo.isBlank() || ModeracionMapper.TIPO_ANUNCIO.equalsIgnoreCase(tipo);

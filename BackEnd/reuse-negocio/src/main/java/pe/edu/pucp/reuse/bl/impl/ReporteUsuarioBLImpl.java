@@ -13,6 +13,8 @@ import pe.edu.pucp.reuse.dao.transacciones.TransactionsManager;
 import pe.edu.pucp.reuse.modelo.enums.EstadoCuenta;
 import pe.edu.pucp.reuse.modelo.enums.EstadoRevisionReporte;
 import pe.edu.pucp.reuse.modelo.enums.TipoNotificacion;
+import pe.edu.pucp.reuse.modelo.mensajeria.CanalChat;
+import pe.edu.pucp.reuse.modelo.moderacion.ReglaReincidencia;
 import pe.edu.pucp.reuse.modelo.moderacion.ReporteUsuario;
 import pe.edu.pucp.reuse.modelo.transacciones.Transaccion;
 import pe.edu.pucp.reuse.modelo.usuarios.AdministradorPUCP;
@@ -20,9 +22,21 @@ import pe.edu.pucp.reuse.modelo.usuarios.UsuarioPUCP;
 
 public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL {
 
-    // Suspension automatica al acumular 4 o mas sanciones en 90 dias.
-    private static final int SANCIONES_PARA_SUSPENDER = 4;
-    private static final int DIAS_VENTANA_SANCIONES = 90;
+    // RF-13 (catalogo de requisitos v6.0): suspension automatica al acumular 4 o mas sanciones en 90 dias.
+    // Solo cuentan los reportes de usuario SANCIONADOS (no las sanciones a los anuncios del vendedor).
+    // L12-07: los valores estan en ReglaReincidencia (modelo), que tambien usa el reporte PDF de usuarios.
+    public static final int SANCIONES_PARA_SUSPENDER = ReglaReincidencia.SANCIONES_PARA_SUSPENDER;
+    public static final int DIAS_VENTANA_SANCIONES = ReglaReincidencia.DIAS_VENTANA;
+
+    /** L12-07: true si con esa cantidad de sanciones recientes la cuenta debe suspenderse. */
+    public static boolean alcanzaUmbral(int sancionesRecientes) {
+        return sancionesRecientes >= SANCIONES_PARA_SUSPENDER;
+    }
+
+    /** L12-04: motivo que vera el usuario suspendido automaticamente al intentar iniciar sesion. */
+    static String motivoSuspensionAutomatica(int sanciones) {
+        return "Acumulaste " + sanciones + " sanciones por reportes en los últimos " + DIAS_VENTANA_SANCIONES + " días.";
+    }
 
     private final ReporteUsuarioDAO reporteDAO = new ReporteUsuarioDAOImpl();
     private final AdministradorDAO administradorDAO = new AdministradorDAOImpl();
@@ -46,7 +60,7 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo registrar el reporte. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo registrar el reporte. Inténtalo de nuevo.", e);
         }
     }
 
@@ -55,7 +69,7 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
         validarDatos(reporte);
         ReporteUsuario actual = buscarReporte(reporte.getIdReporte());
         if (actual.getEstadoRevision() != EstadoRevisionReporte.PENDIENTE) {
-            throw new BLException("Solo se puede actualizar un reporte PENDIENTE");
+            throw new BLException("Solo se puede actualizar un reporte pendiente");
         }
         if (actual.getDenunciado().getIdUsuario() != reporte.getDenunciado().getIdUsuario()) {
             throw new BLException("No se puede cambiar el usuario denunciado");
@@ -70,7 +84,7 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo actualizar el reporte. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo actualizar el reporte. Inténtalo de nuevo.", e);
         }
     }
 
@@ -89,7 +103,7 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo eliminar el reporte. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo eliminar el reporte. Inténtalo de nuevo.", e);
         }
     }
 
@@ -107,7 +121,7 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
         try {
             return reporteDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los reportes de usuarios", e);
+            throw new BLException("No se pudieron listar los reportes de usuarios", e);
         }
     }
 
@@ -126,23 +140,27 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
             }
             int sanciones = reporteDAO.contarSancionesRecientes(idDenunciado, DIAS_VENTANA_SANCIONES);
             // RF-13: reincidente. Solo se suspende una cuenta que aun no lo esta.
-            boolean suspender = sanciones >= SANCIONES_PARA_SUSPENDER
+            boolean suspender = alcanzaUmbral(sanciones)
                     && denunciado.getEstadoCuenta() != EstadoCuenta.SUSPENDIDA;
             if (suspender) {
-                usuarioDAO.actualizarEstadoCuenta(idDenunciado, EstadoCuenta.SUSPENDIDA);
+                // L12-04: el motivo es el que vera al intentar iniciar sesion.
+                usuarioDAO.suspender(idDenunciado, motivoSuspensionAutomatica(sanciones));
             }
             TransactionsManager.commit();
 
             Notificador notificador = new Notificador();
             notificador.avisar(reporte.getDenunciante().getIdUsuario(), TipoNotificacion.MODERACION,
-                    "Tu reporte #" + idReporte + " fue revisado: se sanciono al usuario denunciado.");
+                    "Tu reporte #" + idReporte + " fue revisado: se sancionó al usuario denunciado.");
+            // L12-07: el aviso dice el mismo umbral que aplica el codigo.
             notificador.avisar(idDenunciado, TipoNotificacion.MODERACION,
-                    "Recibiste una sancion por un reporte de " + texto(reporte.getMotivo().name())
-                            + ". Llevas " + sanciones + " sancion(es) en los ultimos " + DIAS_VENTANA_SANCIONES + " dias.");
+                    "Recibiste una sanción por un reporte de " + texto(reporte.getMotivo())
+                            + ". Llevas " + sanciones + " sanción(es) en los últimos " + DIAS_VENTANA_SANCIONES + " días"
+                            + (alcanzaUmbral(sanciones) ? "." : "; con " + SANCIONES_PARA_SUSPENDER
+                            + " tu cuenta se suspende automáticamente."));
             if (suspender) {
                 notificador.avisar(idDenunciado, TipoNotificacion.MODERACION,
-                        "Tu cuenta fue SUSPENDIDA por acumular " + sanciones + " sanciones en "
-                                + DIAS_VENTANA_SANCIONES + " dias.");
+                        "Tu cuenta fue suspendida por acumular " + sanciones + " sanciones en "
+                                + DIAS_VENTANA_SANCIONES + " días.");
             }
             return suspender;
         } catch (BLException e) {
@@ -152,7 +170,7 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
             if (TransactionsManager.activa()) {
                 TransactionsManager.rollback();
             }
-            throw new BLException("No se pudo sancionar el reporte. Intentalo de nuevo.", e);
+            throw new BLException("No se pudo sancionar el reporte. Inténtalo de nuevo.", e);
         }
     }
 
@@ -168,7 +186,7 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
             throw new BLException("No se pudo desestimar el reporte", e);
         }
         new Notificador().avisar(reporte.getDenunciante().getIdUsuario(), TipoNotificacion.MODERACION,
-                "Tu reporte #" + idReporte + " fue revisado y se desestimo: no se encontro una infraccion.");
+                "Tu reporte #" + idReporte + " fue revisado y se desestimó: no se encontró una infracción.");
     }
 
     @Override
@@ -177,27 +195,28 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
         try {
             return reporteDAO.contarSancionesRecientes(idUsuario, DIAS_VENTANA_SANCIONES);
         } catch (SQLException e) {
-            throw new BLException("No se pudo contar las sanciones del usuario", e);
+            throw new BLException("No se pudieron contar las sanciones del usuario", e);
         }
     }
 
     // "NO_SE_PRESENTO_A_LA_CITA" -> "no se presento a la cita"
-    private static String texto(String valorEnum) {
-        return valorEnum.toLowerCase().replace('_', ' ');
-    }
-
     private void validarDatos(ReporteUsuario reporte) throws BLException {
         if (reporte == null) {
             throw new BLException("El reporte no puede ser nulo");
         }
-        validarTexto(reporte.getDescripcion(), "La descripcion del reporte es obligatoria");
+        reporte.setDescripcion(validarDescripcionReporte(reporte.getDescripcion()));
         if (reporte.getMotivo() == null) {
             throw new BLException("El motivo del reporte es obligatorio");
         }
         UsuarioPUCP denunciante = buscarUsuario(reporte.getDenunciante(), "denunciante");
         UsuarioPUCP denunciado = buscarUsuario(reporte.getDenunciado(), "denunciado");
         if (denunciante.getIdUsuario() == denunciado.getIdUsuario()) {
-            throw new BLException("Un usuario no puede reportarse a si mismo");
+            throw new BLException("Un usuario no puede reportarse a sí mismo");
+        }
+        // P-05: un solo reporte PENDIENTE del mismo denunciante contra el mismo usuario.
+        if (reporte.getIdReporte() == 0 && tienePendiente(denunciante.getIdUsuario(), denunciado.getIdUsuario())) {
+            throw new BLException("Ya reportaste a " + denunciado.getNombres() + " " + denunciado.getApellidos()
+                    + " y tu reporte sigue en revisión. Espera a que un administrador lo resuelva.");
         }
         // Si la denuncia se vincula a una transaccion, ambos deben ser sus participantes.
         if (reporte.getTransaccion() != null) {
@@ -207,8 +226,23 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
             boolean participan = (denunciante.getIdUsuario() == idComprador && denunciado.getIdUsuario() == idVendedor)
                     || (denunciante.getIdUsuario() == idVendedor && denunciado.getIdUsuario() == idComprador);
             if (!participan) {
-                throw new BLException("El denunciante y el denunciado deben ser las partes de la transaccion");
+                throw new BLException("El denunciante y el denunciado deben ser las partes de la transacción");
             }
+        }
+    }
+
+    private boolean tienePendiente(int idDenunciante, int idDenunciado) throws BLException {
+        try {
+            for (ReporteUsuario otro : reporteDAO.findAll()) {
+                if (otro.isActivo() && otro.getEstadoRevision() == EstadoRevisionReporte.PENDIENTE
+                        && otro.getDenunciante() != null && otro.getDenunciante().getIdUsuario() == idDenunciante
+                        && otro.getDenunciado() != null && otro.getDenunciado().getIdUsuario() == idDenunciado) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (SQLException e) {
+            throw new BLException("No se pudieron verificar tus reportes anteriores", e);
         }
     }
 
@@ -224,10 +258,23 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
         }
     }
 
+    // C06: el chat se identifica por el anuncio y el comprador de la transaccion, asi que da igual
+    // si reporto el comprador o el vendedor.
+    @Override
+    public CanalChat buscarChat(int idReporte) throws BLException {
+        ReporteUsuario reporte = buscarReporte(idReporte);
+        if (reporte.getTransaccion() == null) {
+            return null;
+        }
+        Transaccion transaccion = buscarTransaccion(reporte.getTransaccion().getIdTransaccion());
+        return new CanalChatBLImpl().buscarUltimo(transaccion.getAnuncio().getIdAnuncio(),
+                transaccion.getComprador().getIdUsuario());
+    }
+
     private ReporteUsuario buscarReporte(int idReporte) throws BLException {
         ReporteUsuario reporte = findById(idReporte);
         if (reporte == null || !reporte.isActivo()) {
-            throw new BLException("El reporte no existe o ya no esta disponible");
+            throw new BLException("El reporte no existe o ya no está disponible");
         }
         return reporte;
     }
@@ -235,7 +282,7 @@ public class ReporteUsuarioBLImpl extends BaseBLImpl implements ReporteUsuarioBL
     private ReporteUsuario buscarReportePendiente(int idReporte) throws BLException {
         ReporteUsuario reporte = buscarReporte(idReporte);
         if (reporte.getEstadoRevision() != EstadoRevisionReporte.PENDIENTE) {
-            throw new BLException("El reporte ya fue resuelto (" + reporte.getEstadoRevision() + ")");
+            throw new BLException("El reporte ya fue resuelto (" + texto(reporte.getEstadoRevision()) + ")");
         }
         return reporte;
     }

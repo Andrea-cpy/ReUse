@@ -51,9 +51,9 @@ public abstract class RegistroDAOImpl<T extends Registro> {
         return registro;
     }
 
+    // P-01: DATETIME -> LocalDateTime sin pasar por Timestamp, para que la zona horaria de la JVM no desplace la hora.
     protected static LocalDateTime leerFechaHora(ResultSet rs, String columna) throws SQLException {
-        Timestamp valor = rs.getTimestamp(columna);
-        return valor != null ? valor.toLocalDateTime() : null;
+        return rs.getObject(columna, LocalDateTime.class);
     }
 
     protected static String usuarioAuditoria(String usuario) {

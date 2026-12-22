@@ -31,4 +31,6 @@ public class DenunciaService : IDenunciaService
     public Task<DenunciaDTO> Sancionar(int id, int idAdministrador) => HttpUtils.DoPutAccion<DenunciaDTO>($"{BaseUrl}/{id}/sancionar?administrador={idAdministrador}");
 
     public Task<DenunciaDTO> Desestimar(int id, int idAdministrador) => HttpUtils.DoPutAccion<DenunciaDTO>($"{BaseUrl}/{id}/desestimar?administrador={idAdministrador}");
+
+    public Task<List<MensajeDTO>?> Chat(int id) => HttpUtils.DoGetOpcional<List<MensajeDTO>>($"{BaseUrl}/{id}/chat");
 }

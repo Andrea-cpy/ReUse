@@ -6,8 +6,18 @@ public class PuntoEntregaDTO {
     private String referencia;
     private String ubicacion;
     private boolean activo;
+    // C17: solo lectura; el admin no puede editar el punto mientras sea true.
+    private boolean tieneTransaccionesActivas;
 
     public PuntoEntregaDTO() {
+    }
+
+    public boolean isTieneTransaccionesActivas() {
+        return tieneTransaccionesActivas;
+    }
+
+    public void setTieneTransaccionesActivas(boolean tieneTransaccionesActivas) {
+        this.tieneTransaccionesActivas = tieneTransaccionesActivas;
     }
 
     public int getIdPuntoEntrega() {

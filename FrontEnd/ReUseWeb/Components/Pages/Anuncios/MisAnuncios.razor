@@ -68,11 +68,12 @@
                                 }
                                 @if (a.Estado == "DISPONIBLE")
                                 {
-                                    <button class="btn btn-light btn-sm" title="Archivar" disabled="@Procesando" @onclick="() => Archivar(a)"><i class="bi bi-archive"></i></button>
+                                    <button class="btn btn-light btn-sm" title="Archivar" disabled="@Procesando" @onclick="() => PedirArchivar(a)"><i class="bi bi-archive"></i></button>
                                 }
                                 @if (a.Estado == "ARCHIVADO")
                                 {
-                                    <button class="btn btn-light btn-sm" title="Volver a publicar" disabled="@Procesando" @onclick="() => Republicar(a)"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                    <BotonAccion Texto="Volver a publicar" Titulo="Volver a publicar" SoloIcono="true" Icono="bi-arrow-counterclockwise" Clase="btn-light btn-sm"
+                                                 Procesando="@Procesando" OnClick="() => Republicar(a)" />
                                 }
                                 <button class="btn btn-light btn-sm text-danger" title="Eliminar" @onclick="() => { aEliminar = a; mostrarEliminar = true; }"><i class="bi bi-trash"></i></button>
                             </td>
@@ -92,12 +93,17 @@
 </div>
 
 <ModalConfirmacion @bind-Visible="mostrarEliminar"
-                   Titulo="Eliminar anuncio" TextoConfirmar="Eliminar" ClaseBoton="btn-danger" OnConfirmar="Eliminar">
-    <p class="mb-2">¿Seguro que deseas eliminar «<strong>@(aEliminar?.Titulo)</strong>»?</p>
-    <p class="small-muted mb-0">Solo se pueden eliminar anuncios que no tengan transacciones asociadas.</p>
+                   Titulo="Eliminar anuncio" TextoConfirmar="Sí, eliminar" ClaseBoton="btn-danger" OnConfirmar="Eliminar">
+    <p class="mb-2">¿Eliminar el anuncio «<strong>@(aEliminar?.Titulo)</strong>»? Esta acción no se puede deshacer.</p>
+    <p class="small-muted mb-0">Solo se pueden eliminar anuncios que no tengan transacciones asociadas. Si solo quieres sacarlo del catálogo, archívalo.</p>
 </ModalConfirmacion>
 
+@* L12-03: confirmación de las acciones que afectan a otra persona o no se pueden deshacer *@
+<ModalConfirmacion @bind-Visible="confirmacion.Visible" Titulo="@confirmacion.Titulo" Mensaje="@confirmacion.Mensaje"
+                   TextoConfirmar="@confirmacion.TextoConfirmar" ClaseBoton="@confirmacion.ClaseBoton" OnConfirmar="confirmacion.Ejecutar" />
+
 @code {
+    private readonly Confirmacion confirmacion = new();
     private readonly string[] pestanas = { "", "DISPONIBLE", "RESERVADO", "VENDIDO", "OBSERVADO", "ARCHIVADO" };
     private string filtro = "";
     private List<AnuncioDTO> anuncios = [];
@@ -121,14 +127,18 @@
     {
         cargando = true;
         string? exito = Exito;
-        await Ejecutar(async () => anuncios = await AnuncioService.ListarPorVendedor(idUsuario));
+        await Ejecutar(async () => anuncios = await AnuncioService.ListarPorVendedor(idUsuario, idUsuario));
         Exito ??= exito;
         cargando = false;
     }
 
+    private void PedirArchivar(AnuncioDTO a) => confirmacion.Pedir("Archivar anuncio",
+        $"¿Archivar «{a.Titulo}»? Dejará de aparecer en el catálogo, se rechazarán sus ofertas pendientes y se cerrarán sus conversaciones. Podrás volver a publicarlo.",
+        "Sí, archivar", () => Archivar(a));
+
     private async Task Archivar(AnuncioDTO a)
     {
-        if (await Ejecutar(() => AnuncioService.Archivar(a.IdAnuncio, idUsuario), $"«{a.Titulo}» quedó archivado: ya no aparece en el catálogo."))
+        if (await Ejecutar(() => AnuncioService.Archivar(a.IdAnuncio, idUsuario), $"«{a.Titulo}» quedó archivado: ya no aparece en el catálogo. Se rechazaron sus ofertas pendientes y se cerraron sus conversaciones."))
             await Cargar();
     }
 
