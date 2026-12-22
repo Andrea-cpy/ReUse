@@ -4,6 +4,7 @@
 @inject IAnuncioService AnuncioService
 @inject ICategoriaService CategoriaService
 @inject IFavoritoService FavoritoService
+@inject NavigationManager Nav
 
 @* RF-02: búsqueda con filtros → GET /anuncios?texto=&categoria=&condicion=&precioMin=&precioMax=&excluirUsuario=
    RF-07: el corazón de cada tarjeta agrega o quita el anuncio de favoritos. *@
@@ -38,7 +39,7 @@
             <h2 class="h3 mb-3"><i class="bi bi-funnel me-1"></i> Filtros</h2>
 
             <label class="form-label small fw-semibold" for="buscar">Palabra clave</label>
-            <input id="buscar" class="form-control mb-3" placeholder="Ej. Cálculo, Casio…" @bind="filtro.Texto" @onkeydown="BuscarConEnter" />
+            <input id="buscar" class="form-control mb-3" placeholder="Ej. Cálculo, Casio…" @bind="filtro.Texto" @bind:event="oninput" @onkeydown="BuscarConEnter" />
 
             <label class="form-label small fw-semibold" for="condicion">Condición</label>
             <select id="condicion" class="form-select mb-3" @bind="filtro.Condicion">
@@ -55,7 +56,7 @@
                 <input class="form-control" type="number" placeholder="Máx." min="0" step="0.5" @bind="filtro.PrecioMaximo" />
             </div>
 
-            <button class="btn btn-primary w-100 mb-2" @onclick="Buscar" disabled="@Procesando">Aplicar filtros</button>
+            <button class="btn btn-primary w-100 mb-2" @onclick="AplicarFiltros" disabled="@Procesando">Aplicar filtros</button>
             <button class="btn btn-link w-100 btn-sm" @onclick="Limpiar">Limpiar</button>
         </div>
     </div>
@@ -67,9 +68,9 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <span class="small-muted">
                 @Ordenados.Count() anuncios disponibles
-                @if (!string.IsNullOrWhiteSpace(filtro.Texto))
+                @if (!string.IsNullOrWhiteSpace(Q))
                 {
-                    <span> para «<strong>@filtro.Texto</strong>»</span>
+                    <span> para «<strong>@Q</strong>»</span>
                 }
             </span>
             <div class="d-flex align-items-center gap-2">
@@ -156,10 +157,26 @@
         cargando = false;
     }
 
+    /// <summary>
+    /// Aplica los filtros del panel. El texto buscado vive en la URL (?q=) para que el buscador superior y
+    /// "Palabra clave" muestren siempre lo mismo: si cambió, se navega y OnParametersSetAsync consulta.
+    /// </summary>
+    private async Task AplicarFiltros()
+    {
+        string texto = filtro.Texto?.Trim() ?? "";
+        if (texto == (Q?.Trim() ?? ""))
+        {
+            await Buscar();
+            return;
+        }
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("q", texto == "" ? null : texto));
+    }
+
+    /// <summary>La categoría se combina con el texto buscado y los demás filtros.</summary>
     private async Task ElegirCategoria(int idCategoria)
     {
         filtro.IdCategoria = idCategoria;
-        await Buscar();
+        await AplicarFiltros();
     }
 
     private async Task Limpiar()
@@ -169,12 +186,12 @@
         filtro.Condicion = null;
         filtro.PrecioMinimo = null;
         filtro.PrecioMaximo = null;
-        await Buscar();
+        await AplicarFiltros();
     }
 
     private async Task BuscarConEnter(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter") await Buscar();
+        if (e.Key == "Enter") await AplicarFiltros();
     }
 
     private async Task CargarFavoritos()
