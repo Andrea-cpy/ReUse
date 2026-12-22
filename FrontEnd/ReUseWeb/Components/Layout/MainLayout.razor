@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Nav
 @implements IDisposable
 
@@ -23,7 +24,7 @@
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
                     <input class="form-control border-start-0" placeholder="Buscar libros, calculadoras, maquetas…"
-                           @bind="busqueda" @onkeydown="BuscarConEnter" />
+                           @bind="busqueda" @bind:event="oninput" @onkeydown="BuscarConEnter" />
                 </div>
             </div>
 
@@ -68,18 +69,24 @@
     private bool menuAbierto;
     private string busqueda = "";
 
-    private void CerrarMenu(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    private void AlNavegar(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         menuAbierto = false;
+        LeerBusquedaDeUrl();
         InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose() => Nav.LocationChanged -= CerrarMenu;
+    /// <summary>El buscador muestra siempre el texto aplicado en el catálogo (?q=), o nada si no hay búsqueda.</summary>
+    private void LeerBusquedaDeUrl() =>
+        busqueda = QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query).TryGetValue("q", out var q) ? q.ToString() : "";
+
+    public void Dispose() => Nav.LocationChanged -= AlNavegar;
 
     protected override void OnInitialized()
     {
-        // Cierra el menú lateral (en móvil) cada vez que se navega a otra página
-        Nav.LocationChanged += CerrarMenu;
+        LeerBusquedaDeUrl();
+        // Al navegar se cierra el menú lateral (en móvil) y se actualiza el texto del buscador
+        Nav.LocationChanged += AlNavegar;
     }
 
     private void BuscarConEnter(KeyboardEventArgs e)
