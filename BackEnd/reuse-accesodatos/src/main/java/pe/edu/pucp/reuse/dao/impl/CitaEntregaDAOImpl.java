@@ -22,11 +22,13 @@ public class CitaEntregaDAOImpl extends RegistroDAOImpl<CitaEntrega> implements 
         if (cita == null) {
             throw new IllegalArgumentException("La cita no puede ser nula");
         }
-        String sql = "{call insertar_cita_entrega(?, ?, ?, ?, ?, ?, ?)}";
+        String sql = "{call insertar_cita_entrega(?, ?, ?, ?, ?, ?, ?, ?, ?)}";
         Connection conn = abrirConexion();
         try (CallableStatement cmd = conn.prepareCall(sql)) {
-            cmd.setTimestamp("p_fecha_hora", Timestamp.valueOf(cita.getFechaHora()));
+            cmd.setObject("p_fecha_hora", cita.getFechaHora()); // P-01: LocalDateTime tal cual (hora de Peru)
             cmd.setString("p_estado", cita.getEstado().name());
+            cmd.setBoolean("p_confirmacion_comprador", cita.isConfirmacionComprador());
+            cmd.setBoolean("p_confirmacion_vendedor", cita.isConfirmacionVendedor());
             cmd.setInt("p_id_punto_entrega", cita.getPuntoEntrega().getIdPuntoEntrega());
             cmd.setInt("p_id_transaccion", cita.getTransaccion().getIdTransaccion());
             cmd.setBoolean("p_activo", cita.isActivo());
@@ -45,12 +47,14 @@ public class CitaEntregaDAOImpl extends RegistroDAOImpl<CitaEntrega> implements 
         if (cita == null) {
             throw new IllegalArgumentException("La cita no puede ser nula");
         }
-        String sql = "{call modificar_cita_entrega(?, ?, ?, ?, ?, ?, ?, ?)}";
+        String sql = "{call modificar_cita_entrega(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)}";
         Connection conn = abrirConexion();
         try (CallableStatement cmd = conn.prepareCall(sql)) {
             cmd.setInt("p_id", cita.getIdCita());
-            cmd.setTimestamp("p_fecha_hora", Timestamp.valueOf(cita.getFechaHora()));
+            cmd.setObject("p_fecha_hora", cita.getFechaHora()); // P-01: LocalDateTime tal cual (hora de Peru)
             cmd.setString("p_estado", cita.getEstado().name());
+            cmd.setBoolean("p_confirmacion_comprador", cita.isConfirmacionComprador());
+            cmd.setBoolean("p_confirmacion_vendedor", cita.isConfirmacionVendedor());
             cmd.setInt("p_id_punto_entrega", cita.getPuntoEntrega().getIdPuntoEntrega());
             cmd.setInt("p_id_transaccion", cita.getTransaccion().getIdTransaccion());
             cmd.setBoolean("p_activo", cita.isActivo());
@@ -140,11 +144,28 @@ public class CitaEntregaDAOImpl extends RegistroDAOImpl<CitaEntrega> implements 
     }
 
     @Override
+    public int registrarConfirmacion(int idCita, boolean delComprador) throws SQLException {
+        String sql = "{call registrar_confirmacion_cita(?, ?, ?)}";
+        Connection conn = abrirConexion();
+        try (CallableStatement cmd = conn.prepareCall(sql)) {
+            cmd.setInt("p_id", idCita);
+            cmd.setBoolean("p_del_comprador", delComprador);
+            cmd.registerOutParameter("p_filas", Types.INTEGER);
+            cmd.execute();
+            return cmd.getInt("p_filas");
+        } finally {
+            cerrarConexion(conn);
+        }
+    }
+
+    @Override
     protected CitaEntrega mapear(ResultSet rs, CitaEntrega cita) throws SQLException {
         super.mapear(rs, cita);
         cita.setIdCita(rs.getInt("id_cita"));
         cita.setFechaHora(leerFechaHora(rs, "fecha_hora"));
         cita.setEstado(EstadoCita.valueOf(rs.getString("estado")));
+        cita.setConfirmacionComprador(rs.getBoolean("confirmacion_comprador"));
+        cita.setConfirmacionVendedor(rs.getBoolean("confirmacion_vendedor"));
 
         PuntoEntrega punto = new PuntoEntrega();
         punto.setIdPuntoEntrega(rs.getInt("id_punto_entrega"));

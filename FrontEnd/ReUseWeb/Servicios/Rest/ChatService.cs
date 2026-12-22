@@ -29,4 +29,8 @@ public class ChatService : IChatService
     public Task<MensajeDTO> Enviar(int idChat, int idEmisor, string contenido) => HttpUtils.DoPost<MensajeDTO, MensajeDTO>($"{BaseUrl}/{idChat}/mensajes", new MensajeDTO { IdEmisor = idEmisor, Contenido = contenido });
 
     public Task<MensajeDTO> EnviarRespuestaRapida(int idChat, int idEmisor, int idRespuesta) => HttpUtils.DoPost<MensajeDTO>($"{BaseUrl}/{idChat}/respuestas-rapidas/{idRespuesta}?emisor={idEmisor}");
+
+    public Task<TransaccionDTO?> ObtenerTransaccion(int idChat) => HttpUtils.DoGetOpcional<TransaccionDTO>($"{BaseUrl}/{idChat}/transaccion");
+
+    public Task<CitaEntregaDTO> PlanearCita(int idChat, int idUsuario, CitaEntregaDTO cita) => HttpUtils.DoPost<CitaEntregaDTO, CitaEntregaDTO>($"{BaseUrl}/{idChat}/cita?usuario={idUsuario}", cita);
 }

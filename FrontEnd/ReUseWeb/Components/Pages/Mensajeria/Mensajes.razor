@@ -30,8 +30,8 @@ else
                         <div class="small-muted">Solicitado el @Formato.FechaHora(c.FechaSolicitud)</div>
                     </div>
                     <div class="d-flex gap-2">
-                        <button class="btn btn-outline-danger btn-sm" disabled="@Procesando" @onclick="() => Rechazar(c)">Rechazar</button>
-                        <button class="btn btn-primary btn-sm" disabled="@Procesando" @onclick="() => Aceptar(c)">Aceptar</button>
+                        <button class="btn btn-outline-danger btn-sm" disabled="@Procesando" @onclick="() => PedirRechazar(c)">Rechazar</button>
+                        <BotonAccion Texto="Aceptar" Clase="btn-primary btn-sm" Procesando="@Procesando" OnClick="() => Aceptar(c)" />
                     </div>
                 </div>
             }
@@ -69,7 +69,12 @@ else
     </div>
 }
 
+@* L12-03: confirmación de las acciones que afectan a otra persona o no se pueden deshacer *@
+<ModalConfirmacion @bind-Visible="confirmacion.Visible" Titulo="@confirmacion.Titulo" Mensaje="@confirmacion.Mensaje"
+                   TextoConfirmar="@confirmacion.TextoConfirmar" ClaseBoton="@confirmacion.ClaseBoton" OnConfirmar="confirmacion.Ejecutar" />
+
 @code {
+    private readonly Confirmacion confirmacion = new();
     private List<CanalChatDTO> chats = [];
     private bool cargando = true;
     private int idUsuario;
@@ -101,6 +106,10 @@ else
         if (await Ejecutar(() => ChatService.Aceptar(chat.IdChat), $"Aceptaste la solicitud de {chat.NombreComprador}. Ya pueden conversar."))
             await Cargar();
     }
+
+    private void PedirRechazar(CanalChatDTO c) => confirmacion.Pedir("Rechazar solicitud",
+        $"¿Rechazar la solicitud de contacto de {c.NombreComprador}? No podrán conversar sobre este anuncio.",
+        "Sí, rechazar", () => Rechazar(c));
 
     private async Task Rechazar(CanalChatDTO chat)
     {

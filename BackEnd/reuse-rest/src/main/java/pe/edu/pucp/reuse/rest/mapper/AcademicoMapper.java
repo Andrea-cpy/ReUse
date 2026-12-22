@@ -8,7 +8,7 @@ import pe.edu.pucp.reuse.modelo.academico.Facultad;
 import pe.edu.pucp.reuse.rest.dto.CarreraDTO;
 import pe.edu.pucp.reuse.rest.dto.FacultadDTO;
 
-/** Facultades y carreras: solo lectura (combos del registro y del perfil). */
+/** Facultades y carreras: combos del registro y del perfil, y gestion del administrador (C18). */
 public final class AcademicoMapper {
     private AcademicoMapper() {
     }
@@ -45,5 +45,34 @@ public final class AcademicoMapper {
             dtos.add(toDTO(carrera));
         }
         return dtos;
+    }
+
+    /** Facultad con las carreras que llegan en el DTO (registro de una facultad nueva). */
+    public static Facultad toModelo(FacultadDTO dto) {
+        Facultad facultad = new Facultad();
+        facultad.setIdFacultad(dto.getIdFacultad());
+        facultad.setNombre(recortar(dto.getNombre()));
+        if (dto.getCarreras() != null) {
+            for (CarreraDTO carreraDTO : dto.getCarreras()) {
+                Carrera carrera = new Carrera();
+                carrera.setNombre(recortar(carreraDTO.getNombre()));
+                facultad.agregarCarrera(carrera);
+            }
+        }
+        return facultad;
+    }
+
+    public static Carrera toModelo(CarreraDTO dto) {
+        Carrera carrera = new Carrera();
+        carrera.setIdCarrera(dto.getIdCarrera());
+        carrera.setNombre(recortar(dto.getNombre()));
+        Facultad facultad = new Facultad();
+        facultad.setIdFacultad(dto.getIdFacultad());
+        carrera.setFacultad(facultad);
+        return carrera;
+    }
+
+    private static String recortar(String texto) {
+        return texto == null ? null : texto.trim();
     }
 }

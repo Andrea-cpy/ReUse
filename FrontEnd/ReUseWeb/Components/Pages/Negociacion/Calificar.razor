@@ -56,7 +56,7 @@ else
                 <div class="d-flex gap-2 justify-content-center">
                     <NavLink class="btn btn-light" href="@Volver">Ahora no</NavLink>
                     <div>
-                        <button class="btn btn-primary" disabled="@(puntaje == 0 || Procesando)" @onclick="Enviar">Enviar calificación</button>
+                        <button class="btn btn-primary" disabled="@(puntaje == 0 || Procesando)" @onclick="() => confirmarEnvio = true">Enviar calificación</button>
                         @if (puntaje == 0)
                         {
                             <div class="ru-faltantes"><i class="bi bi-info-circle me-1"></i>Para continuar: elige de 1 a 5 estrellas</div>
@@ -68,11 +68,17 @@ else
     </div>
 }
 
-<ModalConfirmacion @bind-Visible="enviado" Titulo="¡Gracias por calificar!" TextoConfirmar="Volver al historial"
+@* L12-03: la calificación se envía una sola vez *@
+<ModalConfirmacion @bind-Visible="confirmarEnvio" Titulo="Enviar calificación" TextoConfirmar="Sí, calificar"
+                   Mensaje="@($"¿Calificar a {Contraparte} con {puntaje} estrella(s)? Solo puedes calificar una vez por transacción y no se puede cambiar.")"
+                   OnConfirmar="Enviar" />
+
+<ModalConfirmacion @bind-Visible="enviado" Titulo="¡Gracias por calificar!" TextoConfirmar="Volver al historial" MostrarCancelar="false"
                    Mensaje="@($"Calificaste a {Contraparte} con {puntaje} estrella(s). Su reputación se actualizó.")"
                    OnConfirmar="@(() => Nav.NavigateTo("transacciones"))" />
 
 @code {
+    private bool confirmarEnvio;
     [Parameter] public int Id { get; set; }
 
     /// <summary>Desde el historial se vuelve al historial (?desde=historial); si no, al detalle.</summary>
@@ -106,7 +112,7 @@ else
             }
             if (t.Estado != "COMPLETADA")
             {
-                throw new ServicioException("Solo se pueden calificar transacciones COMPLETADAS.");
+                throw new ServicioException("Solo se pueden calificar transacciones completadas.");
             }
             yaCalifique = (await CalificacionService.Hechas(idUsuario)).Any(c => c.IdTransaccion == Id);
         });

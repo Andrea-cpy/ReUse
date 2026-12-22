@@ -17,7 +17,7 @@
 {
     if (cargado)
     {
-        <div class="ru-card"><EstadoVacio Icono="bi-search" Titulo="Anuncio no encontrado" /></div>
+        <div class="ru-card"><EstadoVacio Icono="bi-archive" Titulo="Este anuncio ya no está disponible"><NavLink class="btn btn-primary" href="">Volver al catálogo</NavLink></EstadoVacio></div>
     }
     else
     {
@@ -80,6 +80,8 @@ else
                     <div class="ru-precio mt-1">@Formato.Soles(anuncio.Precio)</div>
                 </div>
             </div>
+            @* L12-06 *@
+            <div class="mt-3"><EtiquetaRevision Visible="@anuncio.EnRevision" ConExplicacion="true" /></div>
         </div>
     </div>
 
@@ -109,7 +111,7 @@ else
     {
         await Ejecutar(async () =>
         {
-            anuncio = await AnuncioService.Obtener(Id);
+            anuncio = await AnuncioService.Obtener(Id, await IdUsuarioAsync());
             if (anuncio is not null) monto = anuncio.Precio;
         });
         cargado = true;

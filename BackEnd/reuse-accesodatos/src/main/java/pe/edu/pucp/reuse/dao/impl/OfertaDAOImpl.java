@@ -156,6 +156,24 @@ public class OfertaDAOImpl extends RegistroDAOImpl<Oferta> implements OfertaDAO 
     }
 
     @Override
+    public ArrayList<Oferta> listarPorVendedor(int idVendedor) throws SQLException {
+        String sql = "{call listar_ofertas_por_vendedor(?)}";
+        Connection conn = abrirConexion();
+        try (CallableStatement cmd = conn.prepareCall(sql)) {
+            cmd.setInt("p_id_vendedor", idVendedor);
+            try (ResultSet rs = cmd.executeQuery()) {
+                ArrayList<Oferta> ofertas = new ArrayList<>();
+                while (rs.next()) {
+                    ofertas.add(mapear(rs, new Oferta()));
+                }
+                return ofertas;
+            }
+        } finally {
+            cerrarConexion(conn);
+        }
+    }
+
+    @Override
     protected Oferta mapear(ResultSet rs, Oferta oferta) throws SQLException {
         super.mapear(rs, oferta);
         oferta.setIdOferta(rs.getInt("id_oferta"));

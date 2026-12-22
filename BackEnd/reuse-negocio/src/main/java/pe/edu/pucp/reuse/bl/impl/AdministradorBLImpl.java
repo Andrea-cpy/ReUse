@@ -65,11 +65,11 @@ public class AdministradorBLImpl extends BaseBLImpl implements AdministradorBL {
         validarExiste(idUsuario);
         try {
             if (administradorDAO.contarReportesPendientes(idUsuario) > 0) {
-                throw new BLException("No se puede eliminar un administrador con reportes PENDIENTE asignados;"
-                        + " reasignelos primero");
+                throw new BLException("No se puede eliminar un administrador con reportes pendientes asignados;"
+                        + " reasígnalos primero");
             }
         } catch (SQLException e) {
-            throw new BLException("No se pudo verificar los reportes del administrador", e);
+            throw new BLException("No se pudieron verificar los reportes del administrador", e);
         }
 
         TransactionsManager.iniciar();
@@ -99,7 +99,7 @@ public class AdministradorBLImpl extends BaseBLImpl implements AdministradorBL {
         try {
             return administradorDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los administradores", e);
+            throw new BLException("No se pudieron listar los administradores", e);
         }
     }
 
@@ -112,7 +112,7 @@ public class AdministradorBLImpl extends BaseBLImpl implements AdministradorBL {
 
     private void validarExiste(int idUsuario) throws BLException {
         if (findById(idUsuario) == null) {
-            throw new BLException("El administrador no existe o ya no esta disponible");
+            throw new BLException("El administrador no existe o ya no está disponible");
         }
     }
 }

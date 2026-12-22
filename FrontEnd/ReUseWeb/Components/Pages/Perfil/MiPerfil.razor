@@ -75,7 +75,7 @@ else
             // Las tres consultas son independientes: se lanzan a la vez.
             Task<UsuarioDTO?> tareaUsuario = UsuarioService.Obtener(id);
             Task<List<TransaccionDTO>> tareaTransacciones = TransaccionService.ListarPorUsuario(id);
-            Task<List<AnuncioDTO>> tareaAnuncios = AnuncioService.ListarPorVendedor(id);
+            Task<List<AnuncioDTO>> tareaAnuncios = AnuncioService.ListarPorVendedor(id, id);
             usuario = await tareaUsuario;
             List<TransaccionDTO> transacciones = await tareaTransacciones;
             ventas = transacciones.Count(t => t.IdVendedor == id && t.Estado == "COMPLETADA");

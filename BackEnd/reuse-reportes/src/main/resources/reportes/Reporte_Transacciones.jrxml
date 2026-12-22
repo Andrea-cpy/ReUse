@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- C07 / RF-15: reporte de transacciones (JasperReports 7, se edita en Jaspersoft Studio 7).
+     Fuente de datos: procedimiento reporte_transacciones (NULL = sin filtro). Lo llena el servlet ReporteTransacciones.
+     Despues de modificarlo, compilarlo de nuevo a Reporte_Transacciones.jasper. -->
+<jasperReport name="Reporte_Transacciones" language="java" pageWidth="842" pageHeight="595" orientation="Landscape"
+              columnWidth="782" leftMargin="30" rightMargin="30" topMargin="28" bottomMargin="28"
+              whenNoDataType="AllSectionsNoDetail">
+	<!-- P-03: el texto que no entra en su celda se corta con «…» (en lugar de achicar la letra o invadir otra columna). -->
+	<property name="net.sf.jasperreports.text.truncate.at.char" value="true"/>
+	<property name="net.sf.jasperreports.text.truncate.suffix" value="…"/>
+	<style name="Base" default="true" fontName="DejaVu Sans" fontSize="8.5" forecolor="#1F2A2E"/>
+	<style name="Encabezado" style="Base" mode="Opaque" forecolor="#FFFFFF" backcolor="#1D6B52" bold="true" vTextAlign="Middle">
+		<box leftPadding="4" rightPadding="4"/>
+	</style>
+	<!-- P-03: mismo relleno en todas las celdas y alineacion vertical arriba. -->
+	<style name="Celda" style="Base" vTextAlign="Top">
+		<box topPadding="3" leftPadding="4" rightPadding="4"/>
+	</style>
+	<parameter name="estado" class="java.lang.String"/>
+	<parameter name="fecha_inicio" class="java.time.LocalDate"/>
+	<parameter name="fecha_fin" class="java.time.LocalDate"/>
+	<parameter name="logo" class="java.awt.Image"/>
+	<parameter name="filtros" class="java.lang.String"/>
+	<parameter name="generado_por" class="java.lang.String"/>
+	<parameter name="fecha_generacion" class="java.lang.String"/>
+	<query language="sql"><![CDATA[call reporte_transacciones($P{estado}, $P{fecha_inicio}, $P{fecha_fin})]]></query>
+	<field name="id_transaccion" class="java.lang.Integer"/>
+	<field name="anuncio" class="java.lang.String"/>
+	<field name="vendedor" class="java.lang.String"/>
+	<field name="comprador" class="java.lang.String"/>
+	<field name="estado" class="java.lang.String"/>
+	<field name="codigo_estado" class="java.lang.String"/>
+	<field name="fecha_inicio" class="java.sql.Timestamp"/>
+	<field name="fecha_fin" class="java.sql.Timestamp"/>
+	<field name="monto" class="java.math.BigDecimal"/>
+	<variable name="TOTAL_COMPLETADAS" calculation="Sum" class="java.lang.Integer">
+		<expression><![CDATA["COMPLETADA".equals($F{codigo_estado}) ? 1 : 0]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="TOTAL_CANCELADAS" calculation="Sum" class="java.lang.Integer">
+		<expression><![CDATA["CANCELADA".equals($F{codigo_estado}) ? 1 : 0]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="MONTO_LISTADO" calculation="Sum" class="java.math.BigDecimal">
+		<expression><![CDATA[$F{monto}]]></expression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+	</variable>
+	<variable name="MONTO_VENDIDO" calculation="Sum" class="java.math.BigDecimal">
+		<expression><![CDATA["COMPLETADA".equals($F{codigo_estado}) ? $F{monto} : java.math.BigDecimal.ZERO]]></expression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+	</variable>
+	<!-- F-05: monto por estado (en curso = en negociación o con cita confirmada) -->
+	<variable name="MONTO_CANCELADO" calculation="Sum" class="java.math.BigDecimal">
+		<expression><![CDATA["CANCELADA".equals($F{codigo_estado}) ? $F{monto} : java.math.BigDecimal.ZERO]]></expression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+	</variable>
+	<!-- P-03: numero de la pagina actual para "Pagina X de Y" en un solo campo (evaluationTime="Auto"). -->
+	<variable name="PAGINA_ACTUAL" resetType="Page" calculation="Nothing" class="java.lang.Integer">
+		<expression><![CDATA[$V{PAGE_NUMBER}]]></expression>
+	</variable>
+	<title height="78">
+		<element kind="rectangle" x="0" y="0" width="782" height="54" backcolor="#1D6B52" mode="Opaque">
+			<pen lineWidth="0.0"/>
+		</element>
+		<element kind="image" x="10" y="7" width="120" height="40" scaleImage="RetainShape" hImageAlign="Left" vImageAlign="Middle">
+			<expression><![CDATA[$P{logo}]]></expression>
+		</element>
+		<element kind="staticText" x="380" y="8" width="388" height="20" forecolor="#FFFFFF" fontSize="14.0" bold="true" hTextAlign="Right" style="Base">
+			<text><![CDATA[Reporte de transacciones]]></text>
+		</element>
+		<element kind="textField" x="300" y="30" width="468" height="16" forecolor="#E7F3EE" hTextAlign="Right" style="Base">
+			<expression><![CDATA["Generado el " + $P{fecha_generacion} + " por " + $P{generado_por}]]></expression>
+		</element>
+		<element kind="textField" x="0" y="60" width="782" height="14" forecolor="#6B7A80" textAdjust="ScaleFont" style="Base">
+			<expression><![CDATA["Filtros: " + $P{filtros}]]></expression>
+		</element>
+	</title>
+	<columnHeader height="20">
+		<element kind="staticText" x="0" y="0" width="36" height="20" hTextAlign="Right" style="Encabezado"><text><![CDATA[#]]></text></element>
+		<element kind="staticText" x="36" y="0" width="210" height="20" style="Encabezado"><text><![CDATA[Anuncio]]></text></element>
+		<element kind="staticText" x="246" y="0" width="130" height="20" style="Encabezado"><text><![CDATA[Vendedor]]></text></element>
+		<element kind="staticText" x="376" y="0" width="130" height="20" style="Encabezado"><text><![CDATA[Comprador]]></text></element>
+		<element kind="staticText" x="506" y="0" width="96" height="20" style="Encabezado"><text><![CDATA[Estado]]></text></element>
+		<element kind="staticText" x="602" y="0" width="58" height="20" hTextAlign="Center" style="Encabezado"><text><![CDATA[Inicio]]></text></element>
+		<element kind="staticText" x="660" y="0" width="58" height="20" hTextAlign="Center" style="Encabezado"><text><![CDATA[Cierre]]></text></element>
+		<element kind="staticText" x="718" y="0" width="64" height="20" hTextAlign="Right" style="Encabezado"><text><![CDATA[S/]]></text></element>
+	</columnHeader>
+	<detail>
+		<band height="20" splitType="Prevent">
+			<element kind="rectangle" x="0" y="0" width="782" height="20" mode="Opaque" backcolor="#F5F7F6">
+				<printWhenExpression><![CDATA[$V{REPORT_COUNT} % 2 == 0]]></printWhenExpression>
+				<pen lineWidth="0.0"/>
+			</element>
+			<element kind="textField" x="0" y="0" width="36" height="20" hTextAlign="Right" style="Celda"><expression><![CDATA[$F{id_transaccion}]]></expression></element>
+			<element kind="textField" x="36" y="0" width="210" height="20" bold="true" textAdjust="CutText" style="Celda"><expression><![CDATA[$F{anuncio}]]></expression></element>
+			<element kind="textField" x="246" y="0" width="130" height="20" textAdjust="CutText" style="Celda"><expression><![CDATA[$F{vendedor}]]></expression></element>
+			<element kind="textField" x="376" y="0" width="130" height="20" textAdjust="CutText" style="Celda"><expression><![CDATA[$F{comprador}]]></expression></element>
+			<element kind="textField" x="506" y="0" width="96" height="20" bold="true" forecolor="#1D6B52" textAdjust="CutText" style="Celda"><expression><![CDATA[$F{estado}]]></expression></element>
+			<element kind="textField" x="602" y="0" width="58" height="20" hTextAlign="Center" pattern="dd/MM/yyyy" blankWhenNull="true" style="Celda"><expression><![CDATA[$F{fecha_inicio}]]></expression></element>
+			<element kind="textField" x="660" y="0" width="58" height="20" hTextAlign="Center" pattern="dd/MM/yyyy" blankWhenNull="true" style="Celda"><expression><![CDATA[$F{fecha_fin}]]></expression></element>
+			<element kind="textField" x="718" y="0" width="64" height="20" hTextAlign="Right" pattern="#,##0.00" style="Celda"><expression><![CDATA[$F{monto}]]></expression></element>
+			<element kind="line" x="0" y="19" width="782" height="1">
+				<pen lineWidth="0.5" lineColor="#E1E7E4"/>
+			</element>
+		</band>
+	</detail>
+	<pageFooter height="20">
+		<element kind="staticText" x="0" y="4" width="590" height="14" forecolor="#6B7A80" fontSize="7.5" style="Base">
+			<text><![CDATA[ReUse · Montos en soles: oferta aceptada o, si no la hubo, precio publicado]]></text>
+		</element>
+		<!-- P-03: termina exactamente en el borde derecho de la tabla (x + ancho = 782). -->
+		<element kind="textField" x="602" y="4" width="180" height="14" forecolor="#6B7A80" fontSize="7.5" hTextAlign="Right" evaluationTime="Auto" style="Base">
+			<expression><![CDATA["Página " + $V{PAGINA_ACTUAL} + " de " + $V{PAGE_NUMBER}]]></expression>
+		</element>
+	</pageFooter>
+	<summary height="110">
+		<element kind="staticText" x="0" y="8" width="782" height="16" hTextAlign="Center" style="Base">
+			<printWhenExpression><![CDATA[$V{REPORT_COUNT} == 0]]></printWhenExpression>
+			<text><![CDATA[No hay transacciones con los filtros seleccionados.]]></text>
+		</element>
+		<element kind="staticText" x="0" y="32" width="200" height="16" fontSize="10.0" bold="true" style="Base">
+			<text><![CDATA[Resumen]]></text>
+		</element>
+		<!-- F-05: cantidad y monto por estado -->
+		<element kind="textField" x="0" y="52" width="190" height="40" mode="Opaque" backcolor="#1D6B52" forecolor="#FFFFFF" fontSize="9.0" bold="true" vTextAlign="Middle" style="Base">
+			<expression><![CDATA["Completadas: " + $V{TOTAL_COMPLETADAS} + "\nVendido: S/ " + new java.text.DecimalFormat("#,##0.00").format($V{MONTO_VENDIDO})]]></expression>
+			<box leftPadding="8"/>
+		</element>
+		<element kind="textField" x="198" y="52" width="190" height="40" mode="Opaque" backcolor="#FDF3DC" fontSize="9.0" vTextAlign="Middle" style="Base">
+			<expression><![CDATA["En curso: " + ($V{REPORT_COUNT} - $V{TOTAL_COMPLETADAS} - $V{TOTAL_CANCELADAS}) + "\nPor cerrar: S/ " + new java.text.DecimalFormat("#,##0.00").format($V{MONTO_LISTADO}.subtract($V{MONTO_VENDIDO}).subtract($V{MONTO_CANCELADO}))]]></expression>
+			<box leftPadding="8"/>
+		</element>
+		<element kind="textField" x="396" y="52" width="190" height="40" mode="Opaque" backcolor="#FBE3E1" fontSize="9.0" vTextAlign="Middle" style="Base">
+			<expression><![CDATA["Canceladas: " + $V{TOTAL_CANCELADAS} + "\nNo concretado: S/ " + new java.text.DecimalFormat("#,##0.00").format($V{MONTO_CANCELADO})]]></expression>
+			<box leftPadding="8"/>
+		</element>
+		<element kind="textField" x="594" y="52" width="188" height="40" mode="Opaque" backcolor="#EEF1F2" fontSize="9.0" vTextAlign="Middle" style="Base">
+			<expression><![CDATA["Total: " + $V{REPORT_COUNT} + " transacciones\nMonto listado: S/ " + new java.text.DecimalFormat("#,##0.00").format($V{MONTO_LISTADO})]]></expression>
+			<box leftPadding="8"/>
+		</element>
+		<element kind="textField" x="0" y="96" width="782" height="14" forecolor="#6B7A80" fontSize="8.0" style="Base">
+			<printWhenExpression><![CDATA[$V{REPORT_COUNT} > 0]]></printWhenExpression>
+			<expression><![CDATA["Tasa de concreción: " + Math.round(100.0 * $V{TOTAL_COMPLETADAS} / $V{REPORT_COUNT}) + " % de las transacciones del periodo terminaron en venta."]]></expression>
+		</element>
+	</summary>
+</jasperReport>

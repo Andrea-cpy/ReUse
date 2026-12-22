@@ -2,9 +2,11 @@
 @inherits PaginaBase
 @inject IUsuarioService UsuarioService
 @inject IAcademicoService AcademicoService
+@inject NavigationManager Nav
 
 @* RF-01: actualizar perfil (PUT /usuarios/{id}) y cambiar contraseña (PUT /usuarios/{id}/contrasena).
-   El código PUCP y el correo no se editan: el backend los ignora en el update. *@
+   El código PUCP y el correo no se editan: el backend los ignora en el update.
+   C19: al guardar, /cuenta/refrescar vuelve a emitir la cookie para que el nombre nuevo se vea en todas partes. *@
 
 <PageTitle>Editar perfil · ReUse</PageTitle>
 
@@ -20,7 +22,7 @@ else
 {
     <div class="row g-4">
         <div class="col-lg-8">
-            <EditForm Model="perfil" OnValidSubmit="GuardarPerfil" FormName="perfil" class="ru-card ru-card-body mb-4">
+            <EditForm Model="perfil" OnValidSubmit="GuardarPerfil" FormName="perfil" class="ru-card ru-card-body mb-4" novalidate>
                 <DataAnnotationsValidator />
                 <h2 class="h3 mb-1">Datos personales</h2>
                 <p class="ru-nota-requeridos mb-3">Campos obligatorios</p>
@@ -72,7 +74,7 @@ else
                 </div>
             </EditForm>
 
-            <EditForm Model="cambio" OnValidSubmit="CambiarContrasena" FormName="contrasena" class="ru-card ru-card-body">
+            <EditForm Model="cambio" OnValidSubmit="CambiarContrasena" FormName="contrasena" class="ru-card ru-card-body" novalidate>
                 <DataAnnotationsValidator />
                 <h2 class="h3 mb-1">Cambiar contraseña</h2>
                 <p class="ru-nota-requeridos mb-3">Campos obligatorios</p>
@@ -109,6 +111,10 @@ else
     private PerfilModelo perfil = new();
     private CambioModelo cambio = new();
 
+    /// <summary>C19: vuelve de /cuenta/refrescar después de guardar el perfil.</summary>
+    [SupplyParameterFromQuery(Name = "guardado")]
+    public bool Guardado { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         int id = await IdUsuarioAsync();
@@ -131,6 +137,7 @@ else
                 carreras = await AcademicoService.ListarCarreras(idFacultad);
             }
         });
+        if (Guardado && Error is null) Exito = "Tus datos se guardaron.";
     }
 
     private async Task CambiarFacultad(ChangeEventArgs e)
@@ -148,7 +155,11 @@ else
         datos.Nombres = perfil.Nombres.Trim();
         datos.Apellidos = perfil.Apellidos.Trim();
         datos.IdCarrera = perfil.IdCarrera;
-        await Ejecutar(async () => usuario = await UsuarioService.ActualizarPerfil(datos), "Tus datos se guardaron.");
+        if (await Ejecutar(async () => usuario = await UsuarioService.ActualizarPerfil(datos)))
+        {
+            // La cookie solo se puede volver a emitir en una solicitud HTTP normal (no dentro del circuito).
+            Nav.NavigateTo($"/cuenta/refrescar?volver={Uri.EscapeDataString("/perfil/editar?guardado=true")}", forceLoad: true);
+        }
     }
 
     private async Task CambiarContrasena()

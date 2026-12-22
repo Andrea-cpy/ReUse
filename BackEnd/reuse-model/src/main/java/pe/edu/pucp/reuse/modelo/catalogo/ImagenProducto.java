@@ -8,6 +8,8 @@ public class ImagenProducto extends Registro {
     private String url;
     private long pesoBytes;
     private String formato;
+    // L12-01: posicion de la foto en el anuncio; la 1 es la portada.
+    private int orden = 1;
 
     private Anuncio anuncio;
 
@@ -52,6 +54,14 @@ public class ImagenProducto extends Registro {
 
     public void setFormato(String formato) {
         this.formato = formato;
+    }
+
+    public int getOrden() {
+        return orden;
+    }
+
+    public void setOrden(int orden) {
+        this.orden = orden;
     }
 
     public Anuncio getAnuncio() {

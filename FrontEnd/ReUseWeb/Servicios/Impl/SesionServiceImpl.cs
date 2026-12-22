@@ -15,6 +15,7 @@ public class SesionServiceImpl : ISesionService
     private const string CookieRegistroGoogle = "ReUse.RegistroGoogle";
 
     private readonly string urlAuth;
+    private readonly string urlUsuarios;
     private readonly RegistrosGooglePendientes pendientes;
     private readonly ILogger<SesionServiceImpl> logger;
 
@@ -22,6 +23,7 @@ public class SesionServiceImpl : ISesionService
         ILogger<SesionServiceImpl> logger)
     {
         urlAuth = $"{configuracion["RestApi:BaseUrl"]!.TrimEnd('/')}/auth";
+        urlUsuarios = $"{configuracion["RestApi:BaseUrl"]!.TrimEnd('/')}/usuarios";
         this.pendientes = pendientes;
         this.logger = logger;
     }
@@ -37,7 +39,7 @@ public class SesionServiceImpl : ISesionService
         }
         catch (ServicioException ex)
         {
-            return SeguridadExtensions.RutaError(ex.Message);
+            return SeguridadExtensions.RutaError(ex.Message, ex.Codigo == ServicioException.CuentaSuspendida);
         }
         return await CrearSesion(context, usuario);
     }
@@ -118,7 +120,7 @@ public class SesionServiceImpl : ISesionService
         }
         catch (ServicioException ex)
         {
-            return SeguridadExtensions.RutaError(ex.Message);
+            return SeguridadExtensions.RutaError(ex.Message, ex.Codigo == ServicioException.CuentaSuspendida);
         }
 
         if (ingreso.Registrado && ingreso.Usuario is not null)
@@ -136,6 +138,36 @@ public class SesionServiceImpl : ISesionService
             MaxAge = TimeSpan.FromMinutes(15)
         });
         return $"/registro/google?t={ticket}";
+    }
+
+    /// <summary>
+    /// C19: vuelve a emitir la cookie con los datos actuales del usuario (GET /usuarios/{id}), conservando
+    /// su rol. Se llama desde un endpoint HTTP porque SignInAsync no funciona dentro del circuito de Blazor.
+    /// </summary>
+    public async Task RefrescarSesion(HttpContext context)
+    {
+        int idUsuario = context.User.IdUsuario();
+        if (idUsuario <= 0)
+        {
+            return;
+        }
+        UsuarioDTO? usuario;
+        try
+        {
+            usuario = await HttpUtils.DoGetOpcional<UsuarioDTO>($"{urlUsuarios}/{idUsuario}");
+        }
+        catch (ServicioException ex)
+        {
+            // Si no se puede leer, se conserva la sesión actual: solo el nombre mostrado queda desactualizado.
+            logger.LogWarning("No se pudo refrescar la sesión del usuario {Id}: {Mensaje}", idUsuario, ex.Message);
+            return;
+        }
+        if (usuario is null)
+        {
+            return;
+        }
+        usuario.Administrador = context.User.EsAdministrador();
+        await CrearSesion(context, usuario);
     }
 
     private static async Task<string> CrearSesion(HttpContext context, UsuarioDTO usuario)

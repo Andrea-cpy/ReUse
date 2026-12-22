@@ -38,7 +38,7 @@
 </div>
 
 <ModalConfirmacion Visible="aDesbloquear is not null" VisibleChanged="@(v => { if (!v) aDesbloquear = null; })"
-                   Titulo="Desbloquear usuario" TextoConfirmar="Desbloquear"
+                   Titulo="Desbloquear usuario" TextoConfirmar="Sí, desbloquear"
                    Mensaje="@($"{aDesbloquear?.NombreBloqueado} podrá volver a ver tus anuncios y contactarte. Los chats que se cerraron no se reabren.")"
                    OnConfirmar="Desbloquear" />
 

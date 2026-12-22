@@ -8,6 +8,7 @@ import pe.edu.pucp.reuse.bl.FavoritoBL;
 import pe.edu.pucp.reuse.dao.FavoritoDAO;
 import pe.edu.pucp.reuse.dao.impl.FavoritoDAOImpl;
 import pe.edu.pucp.reuse.modelo.catalogo.Anuncio;
+import pe.edu.pucp.reuse.modelo.enums.EstadoAnuncio;
 import pe.edu.pucp.reuse.modelo.gamificacion.Favorito;
 import pe.edu.pucp.reuse.modelo.usuarios.UsuarioPUCP;
 
@@ -19,10 +20,14 @@ public class FavoritoBLImpl extends BaseBLImpl implements FavoritoBL {
     @Override
     public int insert(Favorito favorito) throws BLException {
         validarDatos(favorito);
+        // Un anuncio ARCHIVADO solo lo ven su vendedor y el administrador: para el resto no existe.
+        if (buscarAnuncio(favorito.getAnuncio()).getEstado() == EstadoAnuncio.ARCHIVADO) {
+            throw new BLException("Este anuncio ya no está disponible; no se puede agregar a favoritos.");
+        }
         try {
             if (favoritoDAO.obtenerActivo(favorito.getUsuario().getIdUsuario(),
                     favorito.getAnuncio().getIdAnuncio()) != null) {
-                throw new BLException("El anuncio ya esta en los favoritos del usuario");
+                throw new BLException("El anuncio ya está en los favoritos del usuario");
             }
             return favoritoDAO.insert(favorito);
         } catch (SQLException e) {
@@ -66,7 +71,7 @@ public class FavoritoBLImpl extends BaseBLImpl implements FavoritoBL {
         try {
             return favoritoDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los favoritos", e);
+            throw new BLException("No se pudieron listar los favoritos", e);
         }
     }
 
@@ -75,7 +80,7 @@ public class FavoritoBLImpl extends BaseBLImpl implements FavoritoBL {
         try {
             return favoritoDAO.listarPorUsuario(idUsuario);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los favoritos del usuario", e);
+            throw new BLException("No se pudieron listar los favoritos del usuario", e);
         }
     }
 
@@ -92,7 +97,7 @@ public class FavoritoBLImpl extends BaseBLImpl implements FavoritoBL {
 
     private void validarExiste(int idFavorito) throws BLException {
         if (findById(idFavorito) == null) {
-            throw new BLException("El favorito no existe o ya no esta disponible");
+            throw new BLException("El favorito no existe o ya no está disponible");
         }
     }
 }

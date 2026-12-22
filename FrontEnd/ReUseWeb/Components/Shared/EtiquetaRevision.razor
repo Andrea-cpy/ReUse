@@ -1,0 +1,30 @@
+@* L12-06: etiqueta de un anuncio con reportes sin resolver. Sigue visible y funcionando hasta que un
+   administrador decida; si confirma el reporte, el anuncio se archiva y deja de verse. *@
+
+@if (Visible)
+{
+    @if (ConExplicacion)
+    {
+        <div class="alert alert-warning d-flex gap-2 small py-2 mb-3" role="status">
+            <i class="bi bi-flag-fill mt-1"></i>
+            <div>
+                <strong>Reportado · en revisión.</strong>
+                Alguien reportó este anuncio y un administrador lo está revisando. Puedes seguir viéndolo y hacer ofertas,
+                pero revisa bien los datos antes de concretar la compra.
+            </div>
+        </div>
+    }
+    else
+    {
+        <span class="badge text-bg-warning @Clase" title="Un administrador está revisando un reporte sobre este anuncio">
+            <i class="bi bi-flag-fill me-1"></i>Reportado · en revisión
+        </span>
+    }
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    /// <summary>Muestra el texto que explica la etiqueta (detalle del anuncio y oferta).</summary>
+    [Parameter] public bool ConExplicacion { get; set; }
+    [Parameter] public string Clase { get; set; } = "";
+}

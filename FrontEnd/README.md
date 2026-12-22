@@ -1,4 +1,4 @@
-# ReUseWeb — Frontend Blazor integrado con el backend Java (Lab 11)
+# ReUseWeb — Frontend Blazor integrado con el backend Java (versión final)
 
 Frontend en **C# + Blazor Web App (.NET 10) + Bootstrap 5** del sistema ReUse. Desde el Lab 11 las pantallas de los
 requerimientos integrados **consumen los servicios web RESTful** del proyecto Java (`reuse-rest`), con el mismo patrón
@@ -8,10 +8,27 @@ de la sesión de clase: `Servicios/Rest/HttpUtils` + un servicio por entidad + D
 
 1. Desplegar primero el backend Java (ver `BackEnd/README.md`): `http://localhost:8080/reuse-rest/api/v1` debe responder.
 2. Si el backend está en otra URL o puerto, cambiar `RestApi:BaseUrl` en `ReUseWeb/appsettings.json`.
-3. Abrir `FrontEnd/ReUseWeb.sln` en Visual Studio y ejecutar con **F5**. Se abre `/login`.
-4. Ingresar con un usuario de prueba (contraseña `Demo1234`): `a20260001@pucp.edu.pe` (estudiante) o `admin.demo@pucp.edu.pe` (administrador).
+3. Poner la clave del servicio, la misma que tiene GlassFish en `REUSE_API_CLAVE` (ver `BackEnd/README.md`). Va en la
+   variable de entorno `RestApi__Clave`, nunca en `appsettings.json`. En PowerShell, para la sesión actual:
+   `$env:RestApi__Clave = "SU_CLAVE"`; para que quede guardada: `setx RestApi__Clave "SU_CLAVE"` y reabrir Visual Studio.
+   Sin esa clave, ReUseWeb no arranca y lo explica en el mensaje de error.
+4. Abrir `FrontEnd/ReUseWeb.sln` en Visual Studio y ejecutar con **F5**. Se abre `/login`.
+5. Ingresar con un usuario de prueba (contraseña `Demo1234`): `a20260001@pucp.edu.pe` (estudiante) o `admin.demo@pucp.edu.pe` (administrador).
 
 > Si el backend no está levantado, las pantallas muestran «ReUse no está disponible en este momento. Inténtalo de nuevo en unos minutos.».
+
+## Configuración (`appsettings.json`)
+
+| Clave | Para qué |
+|---|---|
+| `RestApi:BaseUrl` | URL del backend (la usa el servidor de ReUseWeb, no el navegador) |
+| `RestApi:Clave` | Clave compartida que se envía al backend en la cabecera `X-ReUse-Clave`. **No va en el archivo**: se pone con la variable de entorno `RestApi__Clave` |
+| `Reportes:BaseUrl` | URL del war `reuse-reportes` (ReUseWeb reenvía los PDF en `/reportes-pdf/{reporte}`) |
+| `Soporte:Correo` | Correo que ve un usuario suspendido al iniciar sesión (hoy es uno de ejemplo) |
+| `Google:ClientId` | Ingreso con Google |
+
+En producción (`appsettings.Production.json`) se puede cambiar cualquier valor con variables de entorno, por ejemplo
+`RestApi__BaseUrl`. Ver `docs/Manual_de_Despliegue.md`.
 
 ## Cómo está organizado
 
@@ -35,13 +52,15 @@ ReUseWeb/
     └── Pages/                     Pantallas (las de Admin exigen el rol ADMINISTRADOR)
 ```
 
-## Requerimientos integrados (12 de 18 = 67 %)
+## Requerimientos integrados (18 de 18)
+
+Detalle completo, con endpoints y procedimientos almacenados: `docs/Requerimientos_Implementados.md`.
 
 | RF | Pantalla (ruta) | Servicio C# → endpoint Java |
 |---|---|---|
 | RF-01 Gestionar usuarios | `/login`, `/registro`, `/perfil`, `/perfil/editar`, `/admin/usuarios`, `/admin/usuarios/{id}` | `SesionServiceImpl` → `POST /auth/login` · `IUsuarioService` → `/usuarios` |
-| RF-02 Gestionar anuncios | `/` (catálogo con filtros), `/anuncios/{id}`, `/mis-anuncios`, `/mis-anuncios/nuevo`, `/mis-anuncios/{id}/editar` | `IAnuncioService` → `/anuncios` |
-| RF-03 Gestionar citas | `/transacciones/{id}/cita`, `/transacciones/{id}` | `ICitaService` → `/citas` · `ITransaccionService` → `/transacciones/{id}/confirmar-cita` |
+| RF-02 Gestionar anuncios | `/` (catálogo con filtros), `/anuncios/{id}`, `/mis-anuncios`, `/mis-anuncios/nuevo`, `/mis-anuncios/{id}/editar` (fotos por enlace, con acceso a postimages.org para crearlo) | `IAnuncioService` → `/anuncios` |
+| RF-03 Gestionar citas | `/transacciones/{id}/cita`, `/transacciones/{id}` (confirmar, reprogramar, cancelar solo la cita), «Gestionar» del chat | `ICitaService` → `/citas`, `/citas/{id}/reprogramar` · `/cancelar` · `ITransaccionService` → `/transacciones/{id}/confirmar-cita` |
 | RF-05 Puntos de entrega | `/admin/puntos-entrega` (+ nuevo / editar) | `IPuntoEntregaService` → `/puntos-entrega` |
 | RF-06 Categorías | `/admin/categorias` (+ nueva / editar) | `ICategoriaService` → `/categorias` |
 | RF-07 Favoritos | corazón del catálogo y del detalle, `/favoritos` | `IFavoritoService` → `/favoritos` |
@@ -51,6 +70,12 @@ ReUseWeb/
 | RF-15 Historial | `/transacciones` | `ITransaccionService` → `/transacciones?usuario=` |
 | RF-16 Respuestas rápidas | `/respuestas-rapidas`, chips del chat | `IRespuestaRapidaService` → `/respuestas-rapidas` |
 | RF-17 Ofertas | `/anuncios/{id}/ofertar`, `/mis-ofertas`, `/mis-anuncios/{id}/ofertas` | `IOfertaService` → `/ofertas` |
+| RF-04 Denuncias y reportes PDF | `/reportes/usuario/{id}`, `/reportes/anuncio/{id}`, `/mis-reportes`, `/admin/reportes`, `/admin/reportes/{id}` | `IDenunciaService` → `/denuncias` · PDF por `/reportes-pdf/{reporte}` (ReUseWeb) |
+| RF-10 Bloqueos | `/usuarios/{id}`, `/bloqueados` | `IBloqueoService` → `/bloqueos` |
+| RF-12 Recordatorios | `/notificaciones`, campana del menú | `INotificacionService` → `/notificaciones`, `/notificaciones/recordatorios` |
+| RF-13 Reincidentes | `/admin/reportes/{id}`, `/admin/usuarios/{id}` | `IDenunciaService` → `/denuncias/{id}/sancionar` |
+| RF-14 Moderación | `/admin/anuncios`, etiqueta «Reportado · en revisión» en el catálogo | `IAnuncioService` → `/anuncios/{id}/moderar` |
+| RF-18 Reputación e insignias | `/perfil`, `/usuarios/{id}`, `/admin/insignias` | `IInsigniaService`, `ICalificacionService` |
 
 La reputación se muestra separada como vendedor y como comprador (perfil, detalle del anuncio y lista de usuarios del admin).
 El login y el registro incluyen el botón **Continuar con Google** (ver «Ingreso con Google» más abajo).

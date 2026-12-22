@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import org.mindrot.jbcrypt.BCrypt;
 
 import pe.edu.pucp.reuse.bl.BLException;
+import pe.edu.pucp.reuse.modelo.HoraPeru;
 import pe.edu.pucp.reuse.bl.UsuarioBL;
 import pe.edu.pucp.reuse.bl.insignias.MetricasUsuario;
 import pe.edu.pucp.reuse.dao.CarreraDAO;
@@ -46,7 +47,12 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     // BCrypt ignora lo que pase de 72 bytes: dos claves que solo difieren despues darian el mismo hash.
     private static final int LONGITUD_MAXIMA_CONTRASENA = 72;
     // Mismo mensaje si el correo no existe o la clave no coincide: no revela que correos estan registrados.
-    private static final String CREDENCIALES_INVALIDAS = "Correo o contrasena incorrectos";
+    private static final String CREDENCIALES_INVALIDAS = "Correo o contraseña incorrectos";
+    // C08: el mismo mensaje con correo y contrasena o con Google, sin codigo PUCP ni estado en mayusculas.
+    // L12-04: el motivo se guarda al suspender; si no lo hay (cuentas antiguas) se usa este texto.
+    private static final String MOTIVO_SUSPENSION_DESCONOCIDO = "no se registró el motivo";
+    private static final int LONGITUD_MAXIMA_MOTIVO = 300;
+    private static final Locale LOCALE_PERU = Locale.forLanguageTag("es-PE");
 
     // Recuperacion de contrasena: codigo de 6 digitos, 15 minutos de validez y 5 intentos.
     private static final int MINUTOS_VALIDEZ_CODIGO = 15;
@@ -80,7 +86,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         String correo = usuario.getCorreoInstitucional().toLowerCase();
         String codigo = String.format("%06d", ALEATORIO.nextInt(1_000_000));
         RECUPERACIONES.put(correo, new SolicitudRecuperacion(
-                hashear(codigo), LocalDateTime.now().plusMinutes(MINUTOS_VALIDEZ_CODIGO)));
+                hashear(codigo), HoraPeru.ahora().plusMinutes(MINUTOS_VALIDEZ_CODIGO)));
         // El codigo solo llega al dueno del correo. Se envia en segundo plano: la respuesta no tarda
         // mas cuando la cuenta existe, asi que tampoco revela que correos estan registrados.
         ServicioCorreo servicioCorreo = ServicioCorreo.getInstance();
@@ -96,34 +102,34 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     public void restablecerContrasena(String correoInstitucional, String codigo, String contrasenaNueva)
             throws BLException {
         validarTexto(correoInstitucional, "Debe indicar el correo institucional");
-        validarTexto(codigo, "Debe indicar el codigo de recuperacion");
+        validarTexto(codigo, "Debe indicar el código de recuperación");
         String clave = correoInstitucional.trim().toLowerCase();
         SolicitudRecuperacion solicitud = RECUPERACIONES.get(clave);
         if (solicitud == null) {
-            throw new BLException("No hay una solicitud de recuperacion vigente para este correo; solicita un codigo nuevo");
+            throw new BLException("No hay una solicitud de recuperación vigente para este correo; solicita un código nuevo");
         }
-        if (LocalDateTime.now().isAfter(solicitud.vence)) {
+        if (HoraPeru.ahora().isAfter(solicitud.vence)) {
             RECUPERACIONES.remove(clave);
-            throw new BLException("El codigo vencio (dura " + MINUTOS_VALIDEZ_CODIGO + " minutos); solicita uno nuevo");
+            throw new BLException("El código venció (dura " + MINUTOS_VALIDEZ_CODIGO + " minutos); solicita uno nuevo");
         }
         if (!coincide(codigo.trim(), solicitud.hashCodigo)) {
             solicitud.intentos++;
             if (solicitud.intentos >= INTENTOS_MAXIMOS_CODIGO) {
                 RECUPERACIONES.remove(clave);
-                throw new BLException("Codigo incorrecto. Se agotaron los intentos; solicita un codigo nuevo");
+                throw new BLException("Código incorrecto. Se agotaron los intentos; solicita un código nuevo");
             }
-            throw new BLException("Codigo incorrecto. Te quedan " + (INTENTOS_MAXIMOS_CODIGO - solicitud.intentos)
+            throw new BLException("Código incorrecto. Te quedan " + (INTENTOS_MAXIMOS_CODIGO - solicitud.intentos)
                     + " intento(s)");
         }
         validarContrasena(contrasenaNueva);
         UsuarioPUCP usuario = obtenerPorCorreo(clave);
         if (usuario == null || !usuario.isActivo()) {
-            throw new BLException("La cuenta no existe o ya no esta disponible");
+            throw new BLException("La cuenta no existe o ya no está disponible");
         }
         try {
             usuarioDAO.cambiarContrasena(usuario.getIdUsuario(), hashear(contrasenaNueva));
         } catch (SQLException e) {
-            throw new BLException("No se pudo guardar la nueva contrasena", e);
+            throw new BLException("No se pudo guardar la nueva contraseña", e);
         }
         RECUPERACIONES.remove(clave); // el codigo es de un solo uso
     }
@@ -155,13 +161,40 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         }
         Matcher alumno = CORREO_ALUMNO.matcher(correo);
         String codigoPUCP = alumno.matches() ? alumno.group(1) : null;
-        return new CuentaGoogle(correo, codigoPUCP, datos.getNombres(), datos.getApellidos());
+        // C14: Google suele entregar el nombre en mayusculas; el formulario de registro ya llega normalizado.
+        return new CuentaGoogle(correo, codigoPUCP, nombrePropio(datos.getNombres()), nombrePropio(datos.getApellidos()));
+    }
+
+    /**
+     * C14: unica normalizacion de nombres de Google. Mayuscula inicial y el resto en minuscula, palabra
+     * por palabra (tambien tras un guion), con Locale es-PE para tildes y ñ: "ANDREA DÍAZ TORRES" ->
+     * "Andrea Díaz Torres". Colapsa los espacios repetidos. null se devuelve tal cual.
+     */
+    static String nombrePropio(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        String minusculas = texto.trim().replaceAll("\\s+", " ").toLowerCase(LOCALE_PERU);
+        StringBuilder resultado = new StringBuilder(minusculas.length());
+        boolean inicioDePalabra = true;
+        for (int i = 0; i < minusculas.length(); i++) {
+            char c = minusculas.charAt(i);
+            resultado.append(inicioDePalabra ? String.valueOf(c).toUpperCase(LOCALE_PERU) : String.valueOf(c));
+            inicioDePalabra = c == ' ' || c == '-';
+        }
+        return resultado.toString();
+    }
+
+    // Texto con letras y sin ninguna minuscula ("ANDREA DÍAZ").
+    private static boolean todoEnMayusculas(String texto) {
+        return texto != null && !texto.equals(texto.toLowerCase(LOCALE_PERU))
+                && texto.equals(texto.toUpperCase(LOCALE_PERU));
     }
 
     // Mensajes que ve el usuario segun el motivo del fallo al validar con Google.
     private static String mensajeErrorGoogle(IntegracionException e) {
         return switch (e.getMotivo()) {
-            case SIN_CONFIGURAR -> "El ingreso con Google no esta disponible por ahora. Usa tu correo y contrasena.";
+            case SIN_CONFIGURAR -> "El ingreso con Google no está disponible por ahora. Usa tu correo y contraseña.";
             case EMISOR_DESCONOCIDO -> "El token no fue emitido por Google";
             case FORMATO_INESPERADO -> "El token de Google tiene un formato inesperado";
             case TOKEN_RECHAZADO -> "No se pudo validar tu identidad con Google; vuelve a intentarlo";
@@ -179,10 +212,10 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         }
         if (!usuario.isActivo()) {
             throw new BLException("La cuenta asociada a " + cuenta.getCorreo()
-                    + " fue dada de baja; comunicate con un administrador de ReUse");
+                    + " fue dada de baja; comunícate con un administrador de ReUse");
         }
         if (usuario.getEstadoCuenta() == EstadoCuenta.SUSPENDIDA) {
-            throw new BLException("La cuenta " + usuario.getCodigoPUCP() + " esta SUSPENDIDA");
+            throw BLException.conCodigo(mensajeSuspension(usuario), BLException.CUENTA_SUSPENDIDA);
         }
         // Se registro con contrasena y esperaba al administrador: Google ya confirmo que el correo es suyo.
         if (usuario.getEstadoCuenta() == EstadoCuenta.PENDIENTE_VERIFICACION) {
@@ -192,6 +225,23 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
                 throw new BLException("No se pudo verificar la cuenta", e);
             }
             usuario = findById(usuario.getIdUsuario());
+        }
+        // C14: cuentas registradas con Google antes de normalizar el nombre. Solo se corrige lo que sigue
+        // todo en mayusculas; si el estudiante edito su nombre, se respeta.
+        boolean corregirNombres = todoEnMayusculas(usuario.getNombres());
+        boolean corregirApellidos = todoEnMayusculas(usuario.getApellidos());
+        if (corregirNombres || corregirApellidos) {
+            if (corregirNombres) {
+                usuario.setNombres(nombrePropio(usuario.getNombres()));
+            }
+            if (corregirApellidos) {
+                usuario.setApellidos(nombrePropio(usuario.getApellidos()));
+            }
+            try {
+                usuarioDAO.update(usuario);
+            } catch (SQLException e) {
+                throw new BLException("No se pudo actualizar el nombre de la cuenta", e);
+            }
         }
         return usuario;
     }
@@ -209,11 +259,14 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         String codigoDelCorreo = cuenta.getCodigoPUCP();
         if (codigoDelCorreo != null && usuario.getCodigoPUCP() != null
                 && !codigoDelCorreo.equals(usuario.getCodigoPUCP().trim())) {
-            throw new BLException("El codigo PUCP debe ser " + codigoDelCorreo + ", el de tu correo " + cuenta.getCorreo());
+            throw new BLException("El código PUCP debe ser " + codigoDelCorreo + ", el de tu correo " + cuenta.getCorreo());
         }
         if (usuario.getCodigoPUCP() == null || usuario.getCodigoPUCP().isBlank()) {
             usuario.setCodigoPUCP(codigoDelCorreo);
         }
+        // C14: se guarda con mayuscula inicial aunque el formulario lo envie en mayusculas.
+        usuario.setNombres(nombrePropio(usuario.getNombres()));
+        usuario.setApellidos(nombrePropio(usuario.getApellidos()));
         // Google ya confirmo que el correo PUCP es suyo: la cuenta no espera al administrador.
         return registrar(usuario, true);
     }
@@ -262,8 +315,8 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         validarExiste(idUsuario);
         try {
             if (usuarioDAO.contarAnunciosVigentes(idUsuario) > 0) {
-                throw new BLException("No se puede eliminar un usuario con anuncios DISPONIBLE o RESERVADO;"
-                        + " archivelos primero");
+                throw new BLException("No se puede eliminar un usuario con anuncios disponibles o reservados;"
+                        + " archívalos primero");
             }
             if (usuarioDAO.contarTransaccionesEnCurso(idUsuario) > 0) {
                 throw new BLException("No se puede eliminar un usuario con transacciones en curso");
@@ -288,7 +341,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         try {
             return usuarioDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los usuarios", e);
+            throw new BLException("No se pudieron listar los usuarios", e);
         }
     }
 
@@ -305,18 +358,17 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     @Override
     public UsuarioPUCP iniciarSesion(String correoInstitucional, String contrasena) throws BLException {
         validarTexto(correoInstitucional, "Debe indicar el correo institucional");
-        validarTexto(contrasena, "Debe indicar la contrasena");
+        validarTexto(contrasena, "Debe indicar la contraseña");
         UsuarioPUCP usuario = obtenerPorCorreo(correoInstitucional);
         if (usuario == null || !usuario.isActivo() || !coincide(contrasena, usuario.getContrasena())) {
             throw new BLException(CREDENCIALES_INVALIDAS);
         }
         if (usuario.getEstadoCuenta() == EstadoCuenta.SUSPENDIDA) {
-            throw new BLException("La cuenta " + usuario.getCodigoPUCP() + " esta SUSPENDIDA");
+            throw BLException.conCodigo(mensajeSuspension(usuario), BLException.CUENTA_SUSPENDIDA);
         }
         // Una cuenta recien registrada no puede ingresar hasta que un administrador la verifique.
         if (usuario.getEstadoCuenta() == EstadoCuenta.PENDIENTE_VERIFICACION) {
-            throw new BLException("La cuenta " + usuario.getCodigoPUCP()
-                    + " aun no ha sido verificada por un administrador");
+            throw new BLException("La cuenta aún no ha sido verificada por un administrador.");
         }
         return usuario;
     }
@@ -325,19 +377,19 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     public void cambiarContrasena(int idUsuario, String contrasenaActual, String contrasenaNueva)
             throws BLException {
         UsuarioPUCP usuario = buscarUsuario(idUsuario, "usuario");
-        validarTexto(contrasenaActual, "Debe indicar la contrasena actual");
+        validarTexto(contrasenaActual, "Debe indicar la contraseña actual");
         if (!coincide(contrasenaActual, usuario.getContrasena())) {
-            throw new BLException("La contrasena actual es incorrecta");
+            throw new BLException("La contraseña actual es incorrecta");
         }
         validarContrasena(contrasenaNueva);
         // Se compara con checkpw: la misma clave con otra sal produce otro hash.
         if (coincide(contrasenaNueva, usuario.getContrasena())) {
-            throw new BLException("La nueva contrasena debe ser distinta de la actual");
+            throw new BLException("La nueva contraseña debe ser distinta de la actual");
         }
         try {
             usuarioDAO.cambiarContrasena(idUsuario, hashear(contrasenaNueva));
         } catch (SQLException e) {
-            throw new BLException("No se pudo cambiar la contrasena", e);
+            throw new BLException("No se pudo cambiar la contraseña", e);
         }
     }
 
@@ -345,7 +397,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     public void verificarCuenta(int idUsuario) throws BLException {
         UsuarioPUCP usuario = buscarUsuario(idUsuario, "usuario");
         if (usuario.getEstadoCuenta() == EstadoCuenta.SUSPENDIDA) {
-            throw new BLException("No se puede verificar una cuenta SUSPENDIDA");
+            throw new BLException("No se puede verificar una cuenta suspendida");
         }
         try {
             usuarioDAO.verificarCuenta(idUsuario);
@@ -355,16 +407,29 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     }
 
     @Override
-    public void suspenderCuenta(int idUsuario) throws BLException {
+    public void suspenderCuenta(int idUsuario, String motivo) throws BLException {
         UsuarioPUCP usuario = buscarUsuario(idUsuario, "usuario");
         if (usuario.getEstadoCuenta() == EstadoCuenta.SUSPENDIDA) {
-            throw new BLException("La cuenta ya esta SUSPENDIDA");
+            throw new BLException("La cuenta ya está suspendida");
         }
+        validarTexto(motivo, "Indica el motivo de la suspensión: el usuario lo verá al intentar iniciar sesión.");
+        String motivoLimpio = motivo.trim();
+        validarLongitudMaxima(motivoLimpio, LONGITUD_MAXIMA_MOTIVO, "El motivo de la suspensión");
         try {
-            usuarioDAO.actualizarEstadoCuenta(idUsuario, EstadoCuenta.SUSPENDIDA);
+            usuarioDAO.suspender(idUsuario, motivoLimpio);
         } catch (SQLException e) {
             throw new BLException("No se pudo suspender la cuenta", e);
         }
+        new Notificador().avisar(idUsuario, pe.edu.pucp.reuse.modelo.enums.TipoNotificacion.MODERACION,
+                "Tu cuenta fue suspendida por un administrador. Motivo: " + motivoLimpio + ".");
+    }
+
+    @Override
+    public String mensajeSuspension(UsuarioPUCP usuario) {
+        String motivo = usuario == null || usuario.getMotivoSuspension() == null || usuario.getMotivoSuspension().isBlank()
+                ? MOTIVO_SUSPENSION_DESCONOCIDO : usuario.getMotivoSuspension().trim();
+        // El punto final se agrega aqui: el motivo puede venir con o sin el.
+        return "Tu cuenta está suspendida. Motivo: " + (motivo.endsWith(".") ? motivo : motivo + ".");
     }
 
     // Vuelve al estado que tenia antes de la suspension: ACTIVA si estaba verificada.
@@ -372,7 +437,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     public void reactivarCuenta(int idUsuario) throws BLException {
         UsuarioPUCP usuario = buscarUsuario(idUsuario, "usuario");
         if (usuario.getEstadoCuenta() != EstadoCuenta.SUSPENDIDA) {
-            throw new BLException("Solo se puede reactivar una cuenta SUSPENDIDA");
+            throw new BLException("Solo se puede reactivar una cuenta suspendida");
         }
         EstadoCuenta estado = usuario.isVerificado() ? EstadoCuenta.ACTIVA : EstadoCuenta.PENDIENTE_VERIFICACION;
         try {
@@ -388,7 +453,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         try {
             usuarioDAO.recalcularReputacion(idUsuario);
         } catch (SQLException e) {
-            throw new BLException("No se pudo recalcular la reputacion", e);
+            throw new BLException("No se pudo recalcular la reputación", e);
         }
     }
 
@@ -425,13 +490,13 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     @Override
     public double obtenerMetrica(int idUsuario, TipoMetricaInsignia metrica) throws BLException {
         if (metrica == null) {
-            throw new BLException("Debe indicar la metrica");
+            throw new BLException("Debe indicar la métrica");
         }
         buscarUsuario(idUsuario, "usuario");
         try {
             return usuarioDAO.obtenerMetrica(idUsuario, metrica);
         } catch (SQLException e) {
-            throw new BLException("No se pudo calcular la metrica " + metrica, e);
+            throw new BLException("No se pudo calcular la métrica " + texto(metrica), e);
         }
     }
 
@@ -451,23 +516,23 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     void validarDatosPersonales(UsuarioPUCP usuario) throws BLException {
         validarPerfil(usuario);
         if (usuario.getCodigoPUCP() == null || !PATRON_CODIGO.matcher(usuario.getCodigoPUCP()).matches()) {
-            throw new BLException("El codigo PUCP debe tener exactamente 8 digitos");
+            throw new BLException("El código PUCP debe tener exactamente 8 dígitos");
         }
         validarTexto(usuario.getCorreoInstitucional(), "El correo institucional es obligatorio");
         usuario.setCorreoInstitucional(usuario.getCorreoInstitucional().trim().toLowerCase());
         if (!PATRON_CORREO.matcher(usuario.getCorreoInstitucional()).matches()) {
             throw new BLException("El correo '" + usuario.getCorreoInstitucional()
-                    + "' no es valido: debe terminar en @pucp.edu.pe");
+                    + "' no es válido: debe terminar en @pucp.edu.pe");
         }
     }
 
     // Se valida la contrasena en claro, antes de hashearla (el hash siempre mide 60 caracteres).
     static void validarContrasena(String contrasena) throws BLException {
         if (contrasena == null || contrasena.length() < LONGITUD_MINIMA_CONTRASENA) {
-            throw new BLException("La contrasena debe tener al menos " + LONGITUD_MINIMA_CONTRASENA + " caracteres");
+            throw new BLException("La contraseña debe tener al menos " + LONGITUD_MINIMA_CONTRASENA + " caracteres");
         }
         if (contrasena.length() > LONGITUD_MAXIMA_CONTRASENA) {
-            throw new BLException("La contrasena no puede superar " + LONGITUD_MAXIMA_CONTRASENA + " caracteres");
+            throw new BLException("La contraseña no puede superar " + LONGITUD_MAXIMA_CONTRASENA + " caracteres");
         }
     }
 
@@ -491,7 +556,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
     // El UNIQUE de la BD es la ultima defensa; aqui se da un mensaje claro antes. El mensaje no
     // dice si choco el correo o el codigo, ni los repite: no confirma que datos estan registrados.
     private static final String CUENTA_DUPLICADA = "Ya existe una cuenta con esos datos."
-            + " Si es tuya, inicia sesion o recupera tu contrasena.";
+            + " Si es tuya, inicia sesión o recupera tu contraseña.";
 
     void validarUnicidad(UsuarioPUCP usuario) throws BLException {
         try {
@@ -504,7 +569,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
                 throw new BLException(CUENTA_DUPLICADA);
             }
         } catch (SQLException e) {
-            throw new BLException("No se pudo verificar la unicidad del correo y del codigo", e);
+            throw new BLException("No se pudo verificar la unicidad del correo y del código", e);
         }
     }
 
@@ -516,7 +581,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
         try {
             Carrera carrera = carreraDAO.findById(usuario.getCarrera().getIdCarrera());
             if (carrera == null || !carrera.isActivo()) {
-                throw new BLException("La carrera no existe o ya no esta disponible");
+                throw new BLException("La carrera no existe o ya no está disponible");
             }
         } catch (SQLException e) {
             throw new BLException("No se pudo verificar la carrera", e);
@@ -525,7 +590,7 @@ public class UsuarioBLImpl extends BaseBLImpl implements UsuarioBL {
 
     private void validarExiste(int idUsuario) throws BLException {
         if (findById(idUsuario) == null) {
-            throw new BLException("El usuario no existe o ya no esta disponible");
+            throw new BLException("El usuario no existe o ya no está disponible");
         }
     }
 }

@@ -17,6 +17,8 @@ public class ImagenProductoBLImpl extends BaseBLImpl implements ImagenProductoBL
     static final int MAXIMO_IMAGENES_POR_ANUNCIO = 5;
     private static final long PESO_MAXIMO_BYTES = 5L * 1024 * 1024;
     private static final Set<String> FORMATOS_PERMITIDOS = Set.of("jpg", "jpeg", "png", "webp");
+    private static final String MENSAJE_IMAGEN_NO_VALIDA =
+            "No se pudo obtener la imagen. Usa un enlace directo a una imagen JPG, PNG o WEBP de hasta 5 MB.";
 
     private final ImagenProductoDAO imagenDAO = new ImagenProductoDAOImpl();
 
@@ -25,7 +27,7 @@ public class ImagenProductoBLImpl extends BaseBLImpl implements ImagenProductoBL
         validarImagen(imagen);
         Anuncio anuncio = validarAnuncioEditable(imagen.getAnuncio());
         if (listarPorAnuncio(anuncio.getIdAnuncio()).size() >= MAXIMO_IMAGENES_POR_ANUNCIO) {
-            throw new BLException("Un anuncio puede tener como maximo " + MAXIMO_IMAGENES_POR_ANUNCIO + " imagenes");
+            throw new BLException("Un anuncio puede tener como máximo " + MAXIMO_IMAGENES_POR_ANUNCIO + " imágenes");
         }
         try {
             return imagenDAO.insert(imagen);
@@ -70,7 +72,7 @@ public class ImagenProductoBLImpl extends BaseBLImpl implements ImagenProductoBL
         try {
             return imagenDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las imagenes", e);
+            throw new BLException("No se pudieron listar las imágenes", e);
         }
     }
 
@@ -79,7 +81,7 @@ public class ImagenProductoBLImpl extends BaseBLImpl implements ImagenProductoBL
         try {
             return imagenDAO.listarPorAnuncio(idAnuncio);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar las imagenes del anuncio", e);
+            throw new BLException("No se pudieron listar las imágenes del anuncio", e);
         }
     }
 
@@ -88,30 +90,31 @@ public class ImagenProductoBLImpl extends BaseBLImpl implements ImagenProductoBL
         if (imagen == null) {
             throw new BLException("La imagen no puede ser nula");
         }
-        validarTexto(imagen.getUrl(), "La URL de la imagen es obligatoria");
+        // C11: el mensaje le dice al usuario que enlace usar (sin URLs ni codigos tecnicos).
+        validarTexto(imagen.getUrl(), MENSAJE_IMAGEN_NO_VALIDA);
         if (!imagen.getUrl().startsWith("http://") && !imagen.getUrl().startsWith("https://")) {
-            throw new BLException("La URL de la imagen debe empezar con http:// o https://");
+            throw new BLException(MENSAJE_IMAGEN_NO_VALIDA);
         }
         if (imagen.getPesoBytes() <= 0 || imagen.getPesoBytes() > PESO_MAXIMO_BYTES) {
-            throw new BLException("La imagen debe pesar entre 1 byte y 5 MB");
+            throw new BLException("La imagen pesa más de 5 MB. Usa un enlace directo a una imagen JPG, PNG o WEBP de hasta 5 MB.");
         }
         if (imagen.getFormato() == null || !FORMATOS_PERMITIDOS.contains(imagen.getFormato().toLowerCase())) {
-            throw new BLException("Formato de imagen no permitido: " + imagen.getFormato()
-                    + " (use jpg, jpeg, png o webp)");
+            throw new BLException("El formato de la imagen no está permitido. "
+                    + "Usa un enlace directo a una imagen JPG, PNG o WEBP de hasta 5 MB.");
         }
     }
 
     private Anuncio validarAnuncioEditable(Anuncio referencia) throws BLException {
         Anuncio anuncio = buscarAnuncio(referencia);
         if (anuncio.getEstado() == EstadoAnuncio.VENDIDO || anuncio.getEstado() == EstadoAnuncio.ARCHIVADO) {
-            throw new BLException("No se pueden cambiar las imagenes de un anuncio " + anuncio.getEstado());
+            throw new BLException("No se pueden cambiar las imágenes de un anuncio " + texto(anuncio.getEstado()));
         }
         return anuncio;
     }
 
     private void validarExiste(int idImagen) throws BLException {
         if (findById(idImagen) == null) {
-            throw new BLException("La imagen no existe o ya no esta disponible");
+            throw new BLException("La imagen no existe o ya no está disponible");
         }
     }
 }

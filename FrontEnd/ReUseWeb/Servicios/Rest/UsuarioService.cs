@@ -31,7 +31,8 @@ public class UsuarioService : IUsuarioService
 
     public Task<UsuarioDTO> Verificar(int id) => HttpUtils.DoPutAccion<UsuarioDTO>($"{BaseUrl}/{id}/verificar");
 
-    public Task<UsuarioDTO> Suspender(int id) => HttpUtils.DoPutAccion<UsuarioDTO>($"{BaseUrl}/{id}/suspender");
+    public Task<UsuarioDTO> Suspender(int id, string motivo) =>
+        HttpUtils.DoPut<MotivoDTO, UsuarioDTO>($"{BaseUrl}/{id}/suspender", new MotivoDTO { Motivo = motivo });
 
     public Task<UsuarioDTO> Reactivar(int id) => HttpUtils.DoPutAccion<UsuarioDTO>($"{BaseUrl}/{id}/reactivar");
 

@@ -75,7 +75,7 @@ public class MensajeBLImpl extends BaseBLImpl implements MensajeBL {
         try {
             return mensajeDAO.findAll();
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los mensajes", e);
+            throw new BLException("No se pudieron listar los mensajes", e);
         }
     }
 
@@ -84,7 +84,7 @@ public class MensajeBLImpl extends BaseBLImpl implements MensajeBL {
         try {
             return mensajeDAO.listarPorChat(idChat);
         } catch (SQLException e) {
-            throw new BLException("No se pudo listar los mensajes del chat", e);
+            throw new BLException("No se pudieron listar los mensajes del chat", e);
         }
     }
 
@@ -94,13 +94,13 @@ public class MensajeBLImpl extends BaseBLImpl implements MensajeBL {
         try {
             respuesta = respuestaDAO.findById(idRespuestaRapida);
         } catch (SQLException e) {
-            throw new BLException("No se pudo recuperar la respuesta rapida", e);
+            throw new BLException("No se pudo recuperar la respuesta rápida", e);
         }
         if (respuesta == null || !respuesta.isActivo()) {
-            throw new BLException("La respuesta rapida no existe o ya no esta disponible");
+            throw new BLException("La respuesta rápida no existe o ya no está disponible");
         }
         if (respuesta.getCreador().getIdUsuario() != idEmisor) {
-            throw new BLException("Solo se pueden usar respuestas rapidas propias");
+            throw new BLException("Solo se pueden usar respuestas rápidas propias");
         }
         CanalChat chat = new CanalChat();
         chat.setIdChat(idChat);
@@ -113,7 +113,7 @@ public class MensajeBLImpl extends BaseBLImpl implements MensajeBL {
         if (mensaje == null) {
             throw new BLException("El mensaje no puede ser nulo");
         }
-        validarTexto(mensaje.getContenido(), "El mensaje no puede estar vacio");
+        validarTexto(mensaje.getContenido(), "El mensaje no puede estar vacío");
         validarLongitudMaxima(mensaje.getContenido(), LONGITUD_MAXIMA, "El mensaje");
         if (mensaje.getCanalChat() == null) {
             throw new BLException("El mensaje debe pertenecer a un chat");
@@ -125,10 +125,10 @@ public class MensajeBLImpl extends BaseBLImpl implements MensajeBL {
             throw new BLException("No se pudo verificar el chat", e);
         }
         if (chat == null || !chat.isActivo()) {
-            throw new BLException("El chat no existe o ya no esta disponible");
+            throw new BLException("El chat no existe o ya no está disponible");
         }
         if (chat.getEstado() != EstadoCanalChat.ACTIVO) {
-            throw new BLException("No se pueden enviar mensajes: el chat esta " + chat.getEstado());
+            throw new BLException("No se pueden enviar mensajes: el chat está " + texto(chat.getEstado()));
         }
         UsuarioPUCP emisor = buscarUsuarioHabilitado(mensaje.getEmisor(), "emisor");
         if (emisor.getIdUsuario() != chat.getComprador().getIdUsuario()
@@ -140,7 +140,7 @@ public class MensajeBLImpl extends BaseBLImpl implements MensajeBL {
     private Mensaje buscarMensaje(int idMensaje) throws BLException {
         Mensaje mensaje = findById(idMensaje);
         if (mensaje == null || !mensaje.isActivo()) {
-            throw new BLException("El mensaje no existe o ya no esta disponible");
+            throw new BLException("El mensaje no existe o ya no está disponible");
         }
         return mensaje;
     }

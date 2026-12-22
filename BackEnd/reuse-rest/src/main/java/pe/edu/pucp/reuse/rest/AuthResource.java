@@ -41,7 +41,7 @@ public class AuthResource {
     @Path("/login")
     public Response login(CredencialesDTO credenciales) throws BLException {
         if (credenciales == null) {
-            return Respuestas.solicitudInvalida("Debe enviar el correo y la contrasena");
+            return Respuestas.solicitudInvalida("Debe enviar el correo y la contraseña");
         }
         UsuarioPUCP usuario = usuarioBL.iniciarSesion(credenciales.getCorreo(), credenciales.getContrasena());
         return Response.ok(conRol(usuario)).build();
@@ -111,7 +111,7 @@ public class AuthResource {
         }
         usuarioBL.solicitarRecuperacion(solicitud.getCorreo());
         return Response.ok(Map.of("mensaje",
-                "Si el correo esta registrado, te enviaremos un codigo valido por 15 minutos.")).build();
+                "Si el correo está registrado, te enviaremos un código válido por 15 minutos.")).build();
     }
 
     /** RF-01 (recuperacion, paso 2): valida el codigo y guarda la nueva contrasena. */
@@ -119,9 +119,9 @@ public class AuthResource {
     @Path("/restablecer")
     public Response restablecer(RecuperacionDTO solicitud) throws BLException {
         if (solicitud == null) {
-            return Respuestas.solicitudInvalida("Debe enviar el correo, el codigo y la nueva contrasena");
+            return Respuestas.solicitudInvalida("Debe enviar el correo, el código y la nueva contraseña");
         }
         usuarioBL.restablecerContrasena(solicitud.getCorreo(), solicitud.getCodigo(), solicitud.getContrasenaNueva());
-        return Response.ok(Map.of("mensaje", "Tu contrasena fue actualizada. Ya puedes iniciar sesion.")).build();
+        return Response.ok(Map.of("mensaje", "Tu contraseña fue actualizada. Ya puedes iniciar sesión.")).build();
     }
 }
