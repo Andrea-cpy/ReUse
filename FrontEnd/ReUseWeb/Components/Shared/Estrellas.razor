@@ -1,25 +1,33 @@
-@* Muestra una calificación de 0 a 5 con estrellas *@
+@* Muestra una calificación de 1 a 5 con estrellas. El backend envía 0 cuando aún no hay calificaciones
+   (el puntaje mínimo es 1), así que en ese caso se muestra "Sin calificaciones" en lugar de 0.0. *@
 
-<span class="ru-estrellas" title="@Valor.ToString("0.0") de 5">
-    @for (int i = 1; i <= 5; i++)
-    {
-        if (Valor >= i)
-        {
-            <i class="bi bi-star-fill"></i>
-        }
-        else if (Valor >= i - 0.5)
-        {
-            <i class="bi bi-star-half"></i>
-        }
-        else
-        {
-            <i class="bi bi-star"></i>
-        }
-    }
-</span>
-@if (MostrarNumero)
+@if (Valor <= 0)
 {
-    <span class="ms-1 fw-semibold">@Valor.ToString("0.0")</span>
+    <span class="small-muted fw-normal">Sin calificaciones</span>
+}
+else
+{
+    <span class="ru-estrellas" title="@Valor.ToString("0.0") de 5">
+        @for (int i = 1; i <= 5; i++)
+        {
+            if (Valor >= i)
+            {
+                <i class="bi bi-star-fill"></i>
+            }
+            else if (Valor >= i - 0.5)
+            {
+                <i class="bi bi-star-half"></i>
+            }
+            else
+            {
+                <i class="bi bi-star"></i>
+            }
+        }
+    </span>
+    @if (MostrarNumero)
+    {
+        <span class="ms-1 fw-semibold">@Valor.ToString("0.0")</span>
+    }
 }
 
 @code {

@@ -34,11 +34,11 @@
             @* Reputación separada por rol (observación del Lab 9) *@
             <div>
                 <div class="fs-5 fw-bold"><Estrellas Valor="(double)Usuario.ReputacionVendedor" /></div>
-                <div class="small-muted"><i class="bi bi-shop"></i> Como vendedor @Usuario.ReputacionVendedor.ToString("0.0")</div>
+                <div class="small-muted"><i class="bi bi-shop"></i> Como vendedor @(Usuario.ReputacionVendedor > 0 ? Usuario.ReputacionVendedor.ToString("0.0") : "")</div>
             </div>
             <div>
                 <div class="fs-5 fw-bold"><Estrellas Valor="(double)Usuario.ReputacionComprador" /></div>
-                <div class="small-muted"><i class="bi bi-bag"></i> Como comprador @Usuario.ReputacionComprador.ToString("0.0")</div>
+                <div class="small-muted"><i class="bi bi-bag"></i> Como comprador @(Usuario.ReputacionComprador > 0 ? Usuario.ReputacionComprador.ToString("0.0") : "")</div>
             </div>
             @if (Ventas.HasValue)
             {
