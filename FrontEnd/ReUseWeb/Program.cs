@@ -5,6 +5,16 @@ using ReUseWeb.Servicios.Rest;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// C1: el backend Java exige una clave compartida en cada petición. Va fuera del repositorio:
+// variable de entorno RestApi__Clave (la misma que REUSE_API_CLAVE en GlassFish). Ver FrontEnd/README.md.
+string? claveServicio = builder.Configuration["RestApi:Clave"];
+if (string.IsNullOrWhiteSpace(claveServicio) || claveServicio.Trim().Length < 32)
+{
+    throw new InvalidOperationException(
+        "Falta RestApi:Clave (variable de entorno RestApi__Clave) con al menos 32 caracteres. Ver FrontEnd/README.md.");
+}
+HttpUtils.ConfigurarClave(claveServicio.Trim());
+
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 

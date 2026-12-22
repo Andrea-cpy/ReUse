@@ -23,7 +23,8 @@ Marketplace de materiales académicos entre estudiantes PUCP. Equipo **Erasmolov
 2. **Conexión**: copiar `reuse-dbmanager/src/main/resources/db.properties.example` como `db.properties` en la misma carpeta y completar sus datos (ese archivo está en `.gitignore`).
 3. **Compilar**: en IntelliJ IDEA, abrir la carpeta `BackEnd` y hacer *Clean and Build* del proyecto padre `ReUse` (o `mvn clean install` dentro de `BackEnd`). Se generan dos war: `reuse-rest/target/reuse-rest.war` y `reuse-reportes/target/reuse-reportes.war`.
 4. **Desplegar**: usar el GlassFish 8.0.5 del laboratorio que está en la carpeta `glassfish8` del repo y desplegar **los dos war** en el mismo servidor. En NetBeans: *Services → Servers → Add Server → GlassFish* apuntando a esa carpeta, y luego *Run* sobre `reuse-rest` y sobre `reuse-reportes`. También se pueden copiar ambos war a `glassfish8/glassfish/domains/domain1/autodeploy`, o desde la consola de administración (`http://localhost:4848` → *Applications → Deploy*). Su `domain.xml` espera el JDK en `C:\Program Files\Java\jdk-25.0.4`; si su JDK está en otra ruta, cambien `java-home` en `glassfish8/glassfish/domains/domain1/config/domain.xml`.
-5. **Probar**: abrir `http://localhost:8080/reuse-rest/api/v1/categorias` → debe devolver un JSON con las categorías. Para los reportes, abrir `http://localhost:8080/reuse-reportes/reportes/transacciones?administrador=7` (7 es el id de `admin.demo`) → debe mostrarse el PDF.
+5. **Clave del servicio (obligatoria)**: `reuse-rest` y `reuse-reportes` solo atienden peticiones que traen la cabecera `X-ReUse-Clave` con la clave compartida; sin ella responden **401**, y si el servidor no tiene clave, **503**. Así nadie puede usar la API directamente por el puerto 8080. La clave (32 caracteres o más) va fuera del repositorio: variable de entorno `REUSE_API_CLAVE` del proceso de GlassFish, o propiedad de la JVM `-Dreuse.api.clave=...` (`asadmin create-jvm-options "-Dreuse.api.clave=SU_CLAVE"` y reiniciar el dominio). ReUseWeb debe tener la misma clave en `RestApi:Clave` (ver `FrontEnd/README.md`). Para generar una en PowerShell (64 caracteres hexadecimales): `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ($b | ForEach-Object { $_.ToString("x2") }) -join ""`.
+6. **Probar**: en PowerShell, `Invoke-RestMethod http://localhost:8080/reuse-rest/api/v1/categorias -Headers @{ "X-ReUse-Clave" = "SU_CLAVE" }` → debe devolver las categorías (sin la cabecera, 401). Los reportes se prueban desde ReUseWeb, en *Admin → Reportes*.
 
 URL base: **`http://localhost:8080/reuse-rest/api/v1`** (es la que usa el frontend en `appsettings.json` → `RestApi:BaseUrl`).
 Reportes: **`http://localhost:8080/reuse-reportes/reportes`** (`appsettings.json` → `Reportes:BaseUrl`).
@@ -42,8 +43,9 @@ el `Map` de parámetros, toma una conexión con `DBManager.getInstance().getConn
 | `ReporteUsuarios` | `/reportes/usuarios` | `estado` (ACTIVA, PENDIENTE_VERIFICACION, SUSPENDIDA), `facultad` (id) | `reporte_usuarios` |
 
 - Todos piden `administrador=ID` (un administrador activo; su nombre sale en el PDF). Las fechas van como `yyyy-MM-dd`.
-- El navegador no llama a estos servlets: ReUseWeb los pide en `/reportes-pdf/{reporte}` (solo con rol administrador)
-  y pone el `administrador` de la sesión. En EC2 el puerto 8080 de GlassFish puede quedar cerrado.
+- El navegador no llama a estos servlets: ReUseWeb los pide en `/reportes-pdf/{reporte}` (solo con rol administrador),
+  pone el `administrador` de la sesión y envía la clave del servicio (`X-ReUse-Clave`). En EC2 el puerto 8080 de
+  GlassFish puede quedar cerrado además.
 - Los `.jasper` traen clases compiladas con **Java 25**: GlassFish debe correr con JDK 25.
 - Un filtro con un valor desconocido o un rango con «desde» posterior a «hasta» responde **400** con el motivo.
 - Diseños en `reuse-reportes/src/main/resources/reportes/*.jrxml` (Jaspersoft Studio 7) junto a su `.jasper`

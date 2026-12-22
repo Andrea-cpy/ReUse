@@ -8,8 +8,12 @@ de la sesión de clase: `Servicios/Rest/HttpUtils` + un servicio por entidad + D
 
 1. Desplegar primero el backend Java (ver `BackEnd/README.md`): `http://localhost:8080/reuse-rest/api/v1` debe responder.
 2. Si el backend está en otra URL o puerto, cambiar `RestApi:BaseUrl` en `ReUseWeb/appsettings.json`.
-3. Abrir `FrontEnd/ReUseWeb.sln` en Visual Studio y ejecutar con **F5**. Se abre `/login`.
-4. Ingresar con un usuario de prueba (contraseña `Demo1234`): `a20260001@pucp.edu.pe` (estudiante) o `admin.demo@pucp.edu.pe` (administrador).
+3. Poner la clave del servicio, la misma que tiene GlassFish en `REUSE_API_CLAVE` (ver `BackEnd/README.md`). Va en la
+   variable de entorno `RestApi__Clave`, nunca en `appsettings.json`. En PowerShell, para la sesión actual:
+   `$env:RestApi__Clave = "SU_CLAVE"`; para que quede guardada: `setx RestApi__Clave "SU_CLAVE"` y reabrir Visual Studio.
+   Sin esa clave, ReUseWeb no arranca y lo explica en el mensaje de error.
+4. Abrir `FrontEnd/ReUseWeb.sln` en Visual Studio y ejecutar con **F5**. Se abre `/login`.
+5. Ingresar con un usuario de prueba (contraseña `Demo1234`): `a20260001@pucp.edu.pe` (estudiante) o `admin.demo@pucp.edu.pe` (administrador).
 
 > Si el backend no está levantado, las pantallas muestran «ReUse no está disponible en este momento. Inténtalo de nuevo en unos minutos.».
 
@@ -18,6 +22,7 @@ de la sesión de clase: `Servicios/Rest/HttpUtils` + un servicio por entidad + D
 | Clave | Para qué |
 |---|---|
 | `RestApi:BaseUrl` | URL del backend (la usa el servidor de ReUseWeb, no el navegador) |
+| `RestApi:Clave` | Clave compartida que se envía al backend en la cabecera `X-ReUse-Clave`. **No va en el archivo**: se pone con la variable de entorno `RestApi__Clave` |
 | `Reportes:BaseUrl` | URL del war `reuse-reportes` (ReUseWeb reenvía los PDF en `/reportes-pdf/{reporte}`) |
 | `Soporte:Correo` | Correo que ve un usuario suspendido al iniciar sesión (hoy es uno de ejemplo) |
 | `Google:ClientId` | Ingreso con Google |

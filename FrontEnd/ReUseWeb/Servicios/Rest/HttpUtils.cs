@@ -12,6 +12,19 @@ public static class HttpUtils
 {
     private static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
+    /// <summary>Cabecera que reuse-rest y reuse-reportes exigen en cada petición (C1).</summary>
+    public const string CabeceraClave = "X-ReUse-Clave";
+
+    /// <summary>
+    /// C1: el backend solo atiende a quien envía la clave compartida del servicio. Se llama una vez al iniciar
+    /// (Program.cs) con RestApi:Clave; la clave va en todas las llamadas, también en las de reportes.
+    /// </summary>
+    public static void ConfigurarClave(string clave)
+    {
+        http.DefaultRequestHeaders.Remove(CabeceraClave);
+        http.DefaultRequestHeaders.Add(CabeceraClave, clave);
+    }
+
     public static async Task<TResponse> DoGet<TResponse>(string url)
     {
         HttpResponseMessage response = await Enviar(() => http.GetAsync(url));
