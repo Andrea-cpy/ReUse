@@ -94,7 +94,7 @@ else
                     <div class="row g-2 mt-3 small">
                         <div class="col-sm-4"><div class="border rounded p-2">Reportes recibidos: <strong>@denunciado.ContadorReportes</strong></div></div>
                         <div class="col-sm-4"><div class="border rounded p-2 @(Sanciones >= 3 ? "border-danger" : "")">Sanciones (90 días): <strong>@Sanciones / 4</strong></div></div>
-                        <div class="col-sm-4"><div class="border rounded p-2">Rep. vendedor: <strong>@denunciado.ReputacionVendedor.ToString("0.0")</strong></div></div>
+                        <div class="col-sm-4"><div class="border rounded p-2">Rep. vendedor: <strong>@(denunciado.ReputacionVendedor > 0 ? denunciado.ReputacionVendedor.ToString("0.0") : "Sin calificaciones")</strong></div></div>
                     </div>
                 }
             </div>

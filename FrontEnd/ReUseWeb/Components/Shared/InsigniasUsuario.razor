@@ -27,7 +27,14 @@
             <div class="row g-2 text-center mb-3 small">
                 <div class="col-4"><div class="border rounded p-2"><div class="fw-bold fs-5">@reputacion.VentasCompletadas</div>Ventas</div></div>
                 <div class="col-4"><div class="border rounded p-2"><div class="fw-bold fs-5">@reputacion.ComprasCompletadas</div>Compras</div></div>
-                <div class="col-4"><div class="border rounded p-2"><div class="fw-bold fs-5">@reputacion.CalificacionPromedio.ToString("0.0")</div>Promedio</div></div>
+                @if (reputacion.CalificacionPromedio > 0)
+                {
+                    <div class="col-4"><div class="border rounded p-2"><div class="fw-bold fs-5">@reputacion.CalificacionPromedio.ToString("0.0")</div>Promedio</div></div>
+                }
+                else
+                {
+                    <div class="col-4"><div class="border rounded p-2"><div class="fw-bold fs-5">—</div>Sin calificaciones</div></div>
+                }
             </div>
         }
 
